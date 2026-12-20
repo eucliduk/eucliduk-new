@@ -38,12 +38,15 @@ export async function checkPeopleGalaxy({browser, base, axe, output}) {
     assert.ok(await page.locator('#people-list').isVisible(),'All profiles are always available');
     assert.equal(await page.locator('#people-list > h2').count(),0,'No repeated section heading');
     const filterButtons=page.locator('[data-people-library] [data-resource-filter]');
-    assert.deepEqual(await filterButtons.allTextContents(),['All','RAS London 2023','Rome 2024','RAS London 2024','Leiden 2025']);
-    for (const [value,count] of [['2023-12',5],['2024-06',5],['2024-12',5],['2025-03',4],['all',19]]) {
+    assert.deepEqual(await filterButtons.allTextContents(),['All','2023','2024','2025']);
+    assert.equal(await page.locator('#people-filter-label').textContent(),'Filter portraits by year');
+    for (const [value,count] of [['2023',5],['2024',10],['2025',4],['all',19]]) {
       const filter=page.locator(`[data-people-library] [data-resource-filter="${value}"]`);
       await filter.focus(); await page.keyboard.press('Enter');
       assert.equal(await page.locator('.portrait-card:visible').count(),count);
       assert.equal(await filter.getAttribute('aria-pressed'),'true');
+      assert.ok(await filter.evaluate(element=>element===document.activeElement),'Year filtering retains keyboard focus');
+      assert.equal(await page.locator('[data-people-library] [data-resource-status]').textContent(),value==='all'?'Showing all portraits.':`Showing portraits from ${value}.`);
     }
 
     const artworkLink=page.getByRole('link',{name:'Fingertip Galaxy',exact:true});

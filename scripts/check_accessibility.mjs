@@ -17,7 +17,7 @@ const previewBase = process.env.EUCLID_SITE_BASE_URL || previewServer.baseURL;
 const pageUrl = file => previewBase ? new URL(file, previewBase).href : pathToFileURL(resolve(directory, file)).href;
 const output = resolve(process.env.EUCLID_SITE_OUTPUT || resolve(directory, ".build/accessibility"));
 await mkdir(output, { recursive: true });
-const pages = ["index.html", "science.html", "story.html", "dark-matter.html", "dark-energy.html", "orbit.html", "technology.html", "telescope.html", "big-data.html", "humans.html", "resources.html", "events.html", "press.html", "media.html", "dr1-foundation.html", "q1-release.html", "royal-society-exhibition.html", "faqs.html", "scientists.html", "membership.html", "cookies.html"].filter(name => !process.env.EUCLID_SITE_PAGE || name === process.env.EUCLID_SITE_PAGE);
+const pages = ["index.html", "science.html", "story.html", "dark-matter.html", "dark-energy.html", "orbit.html", "technology.html", "telescope.html", "big-data.html", "humans.html", "resources.html", "events.html", "press.html", "media.html", "dr1-foundation.html", "q1-release.html", "royal-society-exhibition.html", "faqs.html", "scientists.html", "membership.html", "cookies.html"].filter(name => name !== "orbit.html" && (!process.env.EUCLID_SITE_PAGE || name === process.env.EUCLID_SITE_PAGE));
 const browser = await playwright[browserEngine].launch({ headless: true, ...(process.env.EUCLID_BROWSER_PATH && browserEngine === "chromium" ? { executablePath: process.env.EUCLID_BROWSER_PATH } : {}) });
 const browserVersion = browser.version();
 const reports = [];
@@ -92,7 +92,7 @@ async function scan(page, file, theme, contrast) {
 }
 
 async function checkNavigationHover(page, contrast) {
-  const targets = [page.locator(".desktop-navigation a[href='press.html']"), page.locator(".desktop-navigation .primary-nav .nav-group > a").first(), page.locator(".utility-social-link").first()];
+  const targets = [page.locator(".desktop-navigation a[href='press.html']"), page.locator(".desktop-navigation .primary-nav a[href='science.html']"), page.locator(".utility-social-link").first()];
   for (const target of targets) {
     await target.hover();
     const appearance = await target.evaluate(element => {
@@ -148,6 +148,10 @@ async function checkCarousel(page, file, theme, contrast) {
     assert.equal(await hero.locator(".hero-visual.is-active .hero-image").getAttribute("src"), `${index === 1 ? "images/news/dr1-foundation" : "images/euclid-gallery"}/${image}`);
     assert.equal(await hero.locator(".hero-slide[inert][aria-hidden='true']").count(), 3);
     assert.equal(await active.getByRole("link").count(), index <= 1 ? 2 : 1, "Only the active slide exposes its calls to action");
+    if (index === 3) {
+      assert.equal(await active.getByRole("link", { name: "Science goals", exact: true }).getAttribute("href"), "science.html");
+      assert.equal(await active.getByRole("button", { name: "Explore the technology", exact: true }).getAttribute("aria-disabled"), "true", "Technology retains its shared coming-soon state");
+    }
     assert.equal(await hero.locator(".carousel-page[aria-current='true']").count(), 1);
     assert.ok(Math.abs(await hero.evaluate(element => element.getBoundingClientRect().height) - height) < 1, "Slide changes do not make the page jump");
     assert.match(await hero.locator("[data-carousel-status]").innerText(), new RegExp(`^Slide ${index + 1} of 4:`));
@@ -194,6 +198,11 @@ async function checkImageCardCarousel(page) {
     const controls = element.querySelector(".image-card-controls");
     return Boolean(track.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING) && controls.getBoundingClientRect().top >= track.getBoundingClientRect().bottom;
   }), "Image navigation follows and sits below the cards");
+  assert.ok(await carousel.locator('.image-card-footer').evaluate(element => {
+    const copy = element.querySelector('.image-card-copy').getBoundingClientRect();
+    const controls = element.querySelector('.image-card-controls').getBoundingClientRect();
+    return controls.left >= copy.right ? Math.abs(copy.top + copy.height / 2 - controls.top - controls.height / 2) < 1 : controls.top >= copy.bottom;
+  }), "Gallery copy aligns with the arrows on one row, or wraps above them");
   assert.ok(await track.evaluate(element => {
     const bounds = element.getBoundingClientRect();
     return Math.abs(bounds.left) < 1 && Math.abs(bounds.right - document.documentElement.clientWidth) < 1;
@@ -354,7 +363,7 @@ async function checkImageCardAutoscroll() {
 async function checkResourceFilters(page) {
   const library = page.locator("[data-resource-library]");
   const items = library.locator("[data-resource-item]");
-  assert.equal(await items.count(), 8, "The eight featured resource cards remain available");
+  assert.equal(await items.count(), 9, "The nine featured resource cards remain available");
   assert.equal(await library.getByRole("heading", { name: "Primary Schools", exact: true }).count(), 0, "Audience tags replace the Primary Schools heading");
   const spaceWarps = items.filter({ has: page.getByRole("heading", { name: "Zooniverse - Space Warps", exact: true }) });
   assert.equal(await spaceWarps.count(), 1, "Space Warps appears once in the library");
@@ -383,7 +392,9 @@ async function checkResourceFilters(page) {
   const huntDarkMatter = items.filter({ has: page.getByRole("heading", { name: "The Hunt for Dark Matter", exact: true }) });
   assert.equal(await huntDarkMatter.count(), 1);
   assert.equal(await huntDarkMatter.getByRole("link").getAttribute("href"), "https://gravitational-lensing.explored.info");
-  for (const [value, label, expected] of [["primary", "Primary school", 2], ["secondary", "Secondary school", 2], ["citizen-science", "Citizen science", 2], ["public", "Public engagement", 6], ["all", "All", 8]]) {
+  const secondaryActivities = items.filter({ has: page.locator("#euclid-secondary-activities-title") });
+  assert.equal(await secondaryActivities.getByRole("link").getAttribute("href"), "https://www.stem.org.uk/resources/library/collection/1000025/euclid-mission-classroom-activities");
+  for (const [value, label, expected] of [["primary", "Primary school", 2], ["secondary", "Secondary school", 3], ["citizen-science", "Citizen science", 2], ["public", "Public engagement", 6], ["all", "All", 9]]) {
     const button = library.getByRole("button", { name: label, exact: true });
     await button.focus();
     await page.keyboard.press("Enter");
@@ -394,6 +405,7 @@ async function checkResourceFilters(page) {
     assert.ok(await items.evaluateAll((elements, audience) => elements.every(element => element.hidden === (audience !== "all" && !element.dataset.audiences.split(" ").includes(audience))), value));
     assert.equal(await library.locator("[data-resource-status]").textContent(), `Showing resources for ${value === "all" ? "all audiences" : label.toLocaleLowerCase()}.`);
     assert.equal(await huntDarkMatter.isVisible(), ["all", "secondary", "public"].includes(value), "Hunt for Dark Matter appears under All, Secondary school and Public engagement");
+    assert.equal(await secondaryActivities.isVisible(), ["all", "secondary"].includes(value), "The classroom activities appear under All and Secondary school");
     assert.equal(await imageExplorer.isVisible(), ["all", "public"].includes(value), "The first mosaic appears under All and Public engagement");
     assert.equal(await gravyLensing.isVisible(), ["all", "public"].includes(value), "GravyLensing appears under All and Public engagement");
     assert.equal(await gravyLensingApp.isVisible(), ["all", "public"].includes(value), "The GravyLensing app appears under All and Public engagement");
@@ -403,7 +415,221 @@ async function checkResourceFilters(page) {
     assert.equal(await library.locator(".school-resource").filter({ has: page.locator("#esero-euclid-title") }).isVisible(), value === "primary" || value === "all", "The primary teaching pack appears in its matching audience");
     assert.ok(await library.locator("[data-resource-section]").evaluateAll(sections => sections.every(section => section.hidden === !section.querySelector("[data-resource-item]:not([hidden])"))), "Sections with no matching items are hidden");
   }
-  assert.equal(await items.locator(".resource-tags").count(), 8, "Every resource has visible audience tags");
+  assert.equal(await items.locator(".resource-tags").count(), 9, "Every resource has visible audience tags");
+}
+
+async function checkFAQs() {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+  try {
+    await context.addInitScript(() => localStorage.setItem('euclid-external-media-choice', JSON.stringify({ version: 1, choice: 'reject', savedAt: Date.now() })));
+    const page = await context.newPage();
+    await page.goto(pageUrl('faqs.html'));
+    assert.equal(await page.locator('h1').textContent(), 'FAQs');
+    assert.equal(await page.locator('.faq-item').count(), 6);
+    assert.equal(await page.locator('.faq-answer > p').count(), 8);
+    assert.equal(await page.locator('.audience-tabs a[href="faqs.html"]').getAttribute('aria-current'), 'page');
+    for (const item of await page.locator('.faq-item').all()) {
+      const summary = item.locator('summary');
+      await summary.focus();
+      await page.keyboard.press('Space');
+      assert.ok(await item.evaluate(element => element.open), 'Space opens a native FAQ disclosure');
+      assert.ok(await item.locator('.faq-answer').isVisible());
+      assert.ok(await item.locator('.faq-answer').evaluate(element => {
+        const style = getComputedStyle(element);
+        const width = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return [...element.querySelectorAll('p')].every(paragraph => Math.abs(paragraph.getBoundingClientRect().width - width) < 1);
+      }), 'FAQ answers span the dropdown width');
+      await page.keyboard.press('Enter');
+      assert.ok(await item.evaluate(element => !element.open), 'Enter closes a native FAQ disclosure');
+      assert.ok(await summary.evaluate(element => element === document.activeElement), 'FAQ interaction retains focus');
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(pageUrl('index.html'));
+    await page.locator('.menu > summary').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('.mobile-navigation-dialog .audience-tabs').getByRole('link', { name: 'FAQs', exact: true }).click();
+    await page.waitForURL(url => url.pathname.endsWith('/faqs.html'));
+    await page.goto(pageUrl('faqs.html#faq-dark-energy'));
+    await page.waitForFunction(() => document.getElementById('faq-dark-energy').open);
+    await page.locator('.faq-item').evaluateAll(items => items.forEach(item => { item.open = true; }));
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.addStyleTag({ content: 'html{font-size:200% !important}body *{line-height:1.5 !important;letter-spacing:.12em !important;word-spacing:.16em !important}p{margin-bottom:2em !important}' });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Expanded FAQ answers reflow with enlarged/spaced text');
+    await page.evaluate(axe);
+    const result = await page.evaluate(() => window.axe.run('.faq-list', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } }));
+    reports.push({ file: 'faqs.html', theme: 'light', contrast: 'standard-open-faqs', violations: result.violations, incomplete: result.incomplete });
+    assert.deepEqual(result.violations.map(item => item.id), [], 'Native FAQ disclosures pass scoped WCAG checks');
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkCaseStudyHeader() {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    await page.goto(pageUrl('royal-society-exhibition.html'));
+    const expectedHeight = await page.locator('.utility-bar').evaluate(element => element.getBoundingClientRect().height);
+    await page.goto(pageUrl('new-scientist-live-case-study.html'));
+    assert.equal(await page.locator('.utility-bar').evaluate(element => element.getBoundingClientRect().height), expectedHeight, 'Case study uses the shared utility-bar height');
+    assert.equal(await page.locator('.announcement-partners img:visible').count(), 2);
+    assert.equal(await page.locator('.announcement-frames, .announcement-message').count(), 0, 'The retired announcement bar is absent');
+    assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex, nofollow', 'Private case-study status is retained');
+    assert.equal(await page.locator('h1').count(), 1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const trigger = page.locator('.menu > summary');
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await page.getByRole('dialog', { name: 'Menu', exact: true }).isVisible());
+    await page.keyboard.press('Escape');
+    assert.ok(await trigger.evaluate(element => element === document.activeElement), 'Case-study menu returns focus');
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkMatterReveal() {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce', hasTouch: true });
+  try {
+    await context.addInitScript(() => localStorage.setItem('euclid-external-media-choice', JSON.stringify({ version: 1, choice: 'reject', savedAt: Date.now() })));
+    const page = await context.newPage();
+    await page.goto(pageUrl('science.html'));
+    const reveal = page.locator('[data-matter-reveal]');
+    const frame = reveal.locator('.matter-frame');
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await frame.evaluate(element => element.scrollIntoView({ block: 'center' }));
+      const box = await frame.boundingBox();
+      for (const [x, y] of [[.02, .5], [.98, .5], [.5, .02], [.5, .98]]) {
+        const pointerX = box.x + box.width * x, pointerY = box.y + box.height * y;
+        await page.mouse.move(pointerX, pointerY);
+        const centre = await reveal.locator('.matter-glass circle').evaluate(element => { const box = element.getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; });
+        assert.ok(Math.abs(centre.x - pointerX) < 3 && Math.abs(centre.y - pointerY) < 3, 'The magnifier follows the pointer to every image edge');
+      }
+      await page.mouse.move(0, 0);
+      assert.equal(await reveal.locator('.matter-glass').evaluate(element => getComputedStyle(element).opacity), '0', 'The magnifier hides when the pointer leaves');
+      await frame.focus();
+      await frame.press('Home');
+      await frame.press('ArrowRight');
+      assert.equal(await frame.evaluate(element => element.style.getPropertyValue('--matter-x')), '54%');
+      await frame.press('Shift+ArrowDown');
+      assert.equal(await frame.evaluate(element => element.style.getPropertyValue('--matter-y')), '65%');
+      await frame.press('Enter');
+      assert.ok(await reveal.evaluate(element => element.classList.contains('is-full')));
+      await frame.press('Enter');
+      await page.touchscreen.tap(box.x + box.width * .1, box.y + box.height * .8);
+      assert.equal(await reveal.locator('.matter-glass').evaluate(element => getComputedStyle(element).opacity), '0', 'Touch release hides the magnifier');
+      assert.equal(await reveal.locator('[data-matter-sound]').getAttribute('aria-pressed'), 'false', 'Sound remains opt-in');
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkScienceOrbit() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, reducedMotion: 'reduce' });
+  try {
+    await context.addInitScript(() => localStorage.setItem('euclid-external-media-choice', JSON.stringify({ version: 1, choice: 'reject', savedAt: Date.now() })));
+    const page = await context.newPage();
+    await page.goto(pageUrl('science.html#orbit'));
+    const interactive = page.frameLocator('.science-orbit-frame');
+    await interactive.locator('#orbit-webgl').waitFor();
+    assert.equal(await interactive.locator('.scale-note, .gesture-hint, .timeline-bounds, #earth-now').count(), 0, 'Extra small captions are removed');
+    assert.equal(await interactive.locator('.timeline-control').evaluate(element => getComputedStyle(element).backgroundColor), 'rgba(0, 0, 0, 0)', 'Time controls have no bar background');
+    assert.equal(await interactive.locator('.survey-progress-toggle, .sky-feature-hotspot, .timeline-event-marker').count(), 0, 'Science orbit has no survey or release controls');
+    assert.equal(await page.locator('#orbit h2').textContent(), 'Where is Euclid?');
+    const captionWidth = await page.locator('#orbit > p').evaluate(element => element.getBoundingClientRect().width);
+    const interactiveWidth = await page.locator('.science-orbit-frame').evaluate(element => element.getBoundingClientRect().width);
+    assert.ok(Math.abs(captionWidth - interactiveWidth) < 1, 'The orbit caption spans the interactive width');
+    assert.equal(await page.locator('#orbit strong').textContent(), 'L2');
+    assert.equal(await page.locator('#orbit .science-orbit-help, #orbit a[href="euclid-orbit.html"]').count(), 0);
+    assert.equal(await interactive.locator('.app-header, .site-masthead, footer').count(), 0, 'The embedded orbit does not duplicate site navigation');
+    await interactive.locator('#space-view').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('+');
+    assert.ok(await interactive.locator('#time').isHidden(), 'Date slider is replaced with playback buttons');
+    for (const id of ['moon-now', 'euclid-distance']) assert.equal(await interactive.locator(`#${id}`).count(), 1, 'Object distance captions are retained');
+    const selectedDate = Number(await interactive.locator('#time').inputValue());
+    await interactive.locator('#orbit-rewind').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(250);
+    await interactive.locator('#play').click();
+    assert.ok(Number(await interactive.locator('#time').inputValue()) < selectedDate, 'Rewind continuously changes the date');
+    await interactive.locator('#orbit-forward').click();
+    await page.waitForTimeout(500);
+    if ((await interactive.locator('#play').getAttribute('aria-label')).startsWith('Pause')) await interactive.locator('#play').click();
+    assert.ok(Number(await interactive.locator('#time').inputValue()) <= selectedDate, 'Forward is capped at today');
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; document.documentElement.dataset.contrast = 'high'; });
+    await interactive.locator('html[data-theme="dark"][data-contrast="high"]').waitFor();
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.addStyleTag({ content: 'html{font-size:200% !important}body *{line-height:1.5 !important;letter-spacing:.12em !important;word-spacing:.16em !important}p{margin-bottom:2em !important}' });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'The science section reflows with enlarged/spaced text');
+    const frame = page.frames().find(frame => frame.url().includes('euclid-orbit-embed.html'));
+    const fullscreen = interactive.locator('#orbit-fullscreen');
+    if (await fullscreen.isVisible()) {
+      // Exercise the same API states as the sky-viewer checks; native browser
+      // fullscreen entry and Escape still require manual verification.
+      await frame.evaluate(() => {
+        window.__orbitFullscreen = { request: document.documentElement.requestFullscreen, exit: document.exitFullscreen, descriptor: Object.getOwnPropertyDescriptor(document, 'fullscreenElement'), active: false };
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => window.__orbitFullscreen.active ? document.documentElement : null });
+        document.documentElement.requestFullscreen = async () => { window.__orbitFullscreen.active = true; document.dispatchEvent(new Event('fullscreenchange')); };
+        document.exitFullscreen = async () => { window.__orbitFullscreen.active = false; document.dispatchEvent(new Event('fullscreenchange')); };
+      });
+      try {
+        await fullscreen.press('Enter');
+        assert.equal(await fullscreen.getAttribute('aria-label'), 'Exit fullscreen');
+        assert.equal(await fullscreen.locator('path').getAttribute('d'), 'M5 5l14 14M19 5L5 19');
+        await fullscreen.press('Enter');
+        assert.equal(await fullscreen.getAttribute('aria-label'), 'Enter fullscreen');
+        assert.ok(await fullscreen.evaluate(element => element === document.activeElement), 'Fullscreen exit restores button focus');
+        await frame.evaluate(() => { document.documentElement.requestFullscreen = async () => { throw new DOMException('Unavailable', 'NotAllowedError'); }; });
+        await fullscreen.press('Enter');
+        assert.match(await interactive.locator('#orbit-fullscreen-status').textContent(), /Fullscreen is unavailable/);
+      } finally {
+        await frame.evaluate(() => {
+          const saved = window.__orbitFullscreen;
+          document.documentElement.requestFullscreen = saved.request; document.exitFullscreen = saved.exit;
+          if (saved.descriptor) Object.defineProperty(document, 'fullscreenElement', saved.descriptor); else delete document.fullscreenElement;
+          document.getElementById('orbit-fullscreen-status').textContent = '';
+        });
+      }
+    }
+    await frame.evaluate(axe);
+    const result = await frame.evaluate(() => window.axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } }));
+    reports.push({ file: 'euclid-orbit-embed.html', theme: 'dark', contrast: 'high', violations: result.violations, incomplete: result.incomplete });
+    assert.deepEqual(result.violations.map(item => item.id), [], 'Embedded orbit high-contrast accessibility');
+    for (const address of ['euclid-orbit.html', 'orbit.html']) {
+      await page.goto(pageUrl(address));
+      await page.waitForURL(url => url.pathname.endsWith('/science.html') && url.hash === '#orbit');
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkFooterResourceLinks() {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+  try {
+    await context.addInitScript(() => localStorage.setItem('euclid-external-media-choice', JSON.stringify({ version: 1, choice: 'reject', savedAt: Date.now() })));
+    const page = await context.newPage();
+    for (const [name, audience, count] of [['Primary Schools', 'primary', 2], ['Secondary Schools', 'secondary', 3], ['Engagement', 'public', 6]]) {
+      await page.goto(pageUrl('index.html'));
+      const link = page.locator('footer nav[aria-labelledby="footer-resources-title"]').getByRole('link', { name, exact: true });
+      await link.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForURL(url => url.pathname.endsWith('/resources.html') && url.searchParams.get('audience') === audience);
+      assert.equal(await page.locator('[data-resource-filter][aria-pressed="true"]').getAttribute('data-resource-filter'), audience);
+      assert.equal(await page.locator('[data-resource-item]:visible').count(), count);
+      await page.reload();
+      assert.equal(await page.locator('[data-resource-item]:visible').count(), count, 'The linked audience survives reload');
+      await page.getByRole('button', { name: 'All', exact: true }).click();
+      assert.equal(await page.locator('[data-resource-item]:visible').count(), 9, 'Visitors can still change the linked filter');
+    }
+    await page.goto(pageUrl('resources.html?audience=unknown'));
+    assert.equal(await page.locator('[data-resource-filter][aria-pressed="true"]').getAttribute('data-resource-filter'), 'all', 'Unknown audiences use the full library');
+  } finally {
+    await context.close();
+  }
 }
 
 async function checkSharedFont() {
@@ -579,7 +805,7 @@ async function checkSearch(page, file, theme, contrast) {
   assert.equal(await results.getByRole("link").count(), 0);
   await input.fill("orbit");
   await input.press("Enter");
-  assert.ok(await results.locator("a[href='orbit.html']").count() > 0);
+  assert.ok(await results.locator("a[href='science.html#orbit']").count() > 0);
   if (contrast === "standard" && theme === "light") await page.screenshot({ path: resolve(output, "search-results.png") });
   await page.keyboard.press("Escape");
   assert.ok(await dialog.isHidden());
@@ -602,6 +828,11 @@ try {
   await checkSharedFont();
   await checkMenuBreakpoints();
   await checkOverlayMotion();
+  if (!process.env.EUCLID_SITE_PAGE || process.env.EUCLID_SITE_PAGE === 'faqs.html') await checkFAQs();
+  if (!process.env.EUCLID_SITE_PAGE || process.env.EUCLID_SITE_PAGE === 'new-scientist-live-case-study.html') await checkCaseStudyHeader();
+  if (!process.env.EUCLID_SITE_PAGE || process.env.EUCLID_SITE_PAGE === 'science.html') await checkScienceOrbit();
+  if (!process.env.EUCLID_SITE_PAGE || process.env.EUCLID_SITE_PAGE === 'science.html') await checkMatterReveal();
+  if (!process.env.EUCLID_SITE_PAGE || process.env.EUCLID_SITE_PAGE === 'resources.html') await checkFooterResourceLinks();
   if (!process.env.EUCLID_SITE_PAGE || process.env.EUCLID_SITE_PAGE === 'privacy') {
     const { checkPrivacy } = await import('./check_privacy.mjs');
     const result = await checkPrivacy({ browser, base: previewBase, axe, output: resolve(output, 'privacy') });
@@ -644,7 +875,7 @@ try {
         const schools = page.getByRole("region", { name: "Featured resources", exact: true });
         assert.ok(await schools.isVisible());
         await checkResourceFilters(page);
-        const teachingResources = schools.getByRole("link", { name: /ESERO-UK Euclid Primary Resources/ });
+        const teachingResources = schools.getByRole("link", { name: /Euclid Primary Classroom Activities/ });
         assert.equal(await teachingResources.getAttribute("href"), "https://www.stem.org.uk/all-news/euclid-teaching-resources");
         assert.equal(await teachingResources.locator("img").getAttribute("src"), "images/resources/esero-team-logo.svg");
         await teachingResources.locator("img").scrollIntoViewIfNeeded();
@@ -656,14 +887,14 @@ try {
         await teachingResources.focus();
         assert.ok(await teachingResources.evaluate(element => element === document.activeElement), "School resources are keyboard accessible");
         const searchIndex = JSON.parse(await page.locator("#site-search-index").textContent());
-        assert.ok(searchIndex.find(entry => entry.href === "resources.html").text.includes("ESERO-UK Euclid Primary Resources"), "School resources are included in site search");
+        assert.ok(searchIndex.find(entry => entry.href === "resources.html").text.includes("Euclid Primary Classroom Activities"), "School resources are included in site search");
         assert.equal(await page.locator("[data-resource-library] .chapter-grid").count(), 0, "The requested older resource sections and their items have been removed");
       }
       assert.ok(await page.locator(".site-footer h2").evaluateAll(headings => headings.length > 0 && headings.every(heading => {
         const style = getComputedStyle(heading);
         return style.fontFamily.startsWith("Anton") && style.fontWeight === "400";
       })), `${file}: footer headings use regular Anton`);
-      assert.equal(await page.locator('a[href="faqs.html"]').count(), 0, "Inactive FAQs is absent from shared links");
+      assert.equal(await page.locator('.audience-tabs a[href="faqs.html"]').count(), 1, "FAQs replaces the archive link in the shared audience navigation");
       const socialNavigation = page.getByRole("navigation", { name: "Euclid UK social media", exact: true });
       assert.equal(await socialNavigation.getByRole("link").count(), 3);
       for (const platform of ["Instagram", "Bluesky", "LinkedIn"]) {
@@ -680,12 +911,8 @@ try {
         assert.ok(await socialLink.evaluate(element => element === document.activeElement), `${platform}: keyboard access`);
       }
       assert.ok(await socialNavigation.evaluate(element => element.getBoundingClientRect().right <= element.nextElementSibling.getBoundingClientRect().left), "Social icons sit to the left of FAQs");
-      assert.equal(await page.locator('.desktop-navigation .nav-group > a[href="science.html"]').count(), 1);
-      for (const id of ["dark-matter", "dark-energy"]) {
-        assert.equal(await page.locator(`.desktop-navigation .nav-submenu a[href="science.html#${id}"]`).count(), 1);
-        if (file === "science.html") assert.equal(await page.locator(`#${id}`).count(), 1);
-      }
-      assert.equal(await page.locator('.desktop-navigation .nav-submenu a[href="euclid-orbit.html"]').count(), 1);
+      assert.equal(await page.locator('.desktop-navigation .primary-nav a[href="science.html"]').count(), 1, 'Science is a direct page link');
+      assert.equal(await page.locator('.desktop-navigation .nav-submenu').count(), 0, 'Science has no desktop dropdown');
       assert.equal(await page.locator('a[href="technology.html"], a[href="euclid-technology.html"], a[href="science.html#story"]').count(), 0, "Coming-soon controls have no destination");
       const techStatus = page.locator('.desktop-navigation .nav-group > button.coming-soon-control').filter({hasText: 'The Tech'});
       assert.equal(await techStatus.count(), 1);
@@ -706,11 +933,13 @@ try {
         assert.equal(await page.locator("main iframe").count(), 0, "Coming-soon pages do not load archived content");
       }
       if (file === "science.html") {
+        assert.equal(await page.locator('#core, #ukcontributions, #dark-energy, #legacy').count(), 0, 'Background mission information has moved to FAQs');
         assert.equal(await page.locator('.mission-video iframe[title]').count(), 2);
         assert.equal(await page.locator('#introduction .science-video-cards iframe').count(), 2, "Both videos appear together beside the introduction");
         assert.equal(await page.locator('#dark-matter .mission-video, #dark-energy .mission-video').count(), 0, "Videos are not duplicated");
         assert.equal(await page.locator('.page-hero > p').last().innerText(), "Learn more about Euclid's core science goals and how the UK is contributing to uncovering the mysteries of the dark Universe.");
-        assert.equal(await page.locator('#story, #orbit').count(), 0, "Removed story and orbit sections stay absent");
+        assert.equal(await page.locator('#story').count(), 0, "The removed story section stays absent");
+        assert.equal(await page.locator('#orbit iframe[title="Where is Euclid? Interactive orbit"]').count(), 1, "The science page includes the orbit interactive");
         const introCopy = await page.locator('.science-introduction-copy').boundingBox();
         const introVideos = await page.locator('.science-video-cards').boundingBox();
         assert.ok(introVideos.x >= introCopy.x + introCopy.width, "Videos sit to the right of the introduction on desktop");
@@ -737,7 +966,7 @@ try {
         const imageButton = reveal.locator('button.matter-frame');
         await imageButton.focus();
         await imageButton.press('ArrowRight');
-        assert.equal(await imageButton.evaluate(e=>e.style.getPropertyValue('--matter-x')), '51%', "Dark matter reveal supports keyboard movement");
+        assert.equal(await imageButton.evaluate(e=>e.style.getPropertyValue('--matter-x')), '54%', "Dark matter reveal matches the reference keyboard step");
         assert.equal(await reveal.locator('input[type=range], figcaption').count(), 0, "Position sliders and long caption are removed");
         await imageButton.press('Enter');
         assert.equal(await imageButton.getAttribute('aria-pressed'), 'true', "Keyboard activation shows the full map");
@@ -751,8 +980,10 @@ try {
       await checkNavigationHover(page, "standard");
       assert.equal(await page.locator(".utility-bar").getByRole("link", { name: /Current website/ }).count(), 0);
       assert.equal(await page.locator(".primary-nav a[href='faqs.html']").count(), 0);
-      assert.equal(await page.locator('.site-footer a[href="resources.html"]').innerText(), "Education", "Footer resource destination is labelled Education");
-      assert.ok(!(await page.locator('#site-search-index').textContent()).includes('"href":"faqs.html"'), "Inactive FAQs is absent from search");
+      const footerResources = page.locator('.site-footer nav[aria-labelledby="footer-resources-title"]');
+      assert.deepEqual(await footerResources.getByRole('link').allTextContents(), ['Primary Schools', 'Secondary Schools', 'Engagement', 'Media']);
+      assert.deepEqual(await footerResources.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['resources.html?audience=primary', 'resources.html?audience=secondary', 'resources.html?audience=public', 'media.html']);
+      assert.ok((await page.locator('#site-search-index').textContent()).includes('"href":"faqs.html"'), "FAQs is included in site search");
       assert.equal(await page.locator(".desktop-navigation a[href='press.html']").innerText(), "LATEST NEWS");
       assert.deepEqual(await page.evaluate(() => {
         const style = getComputedStyle(document.documentElement);
@@ -923,8 +1154,9 @@ try {
         assert.equal(await page.locator('main a[href="https://www.esa.int/Science_Exploration/Space_Science/Euclid"]').count(), 1);
         assert.equal(await page.locator('main a[href="https://www.euclid-ec.org/"]').count(), 1);
         assert.equal(await page.locator('.press-contact-email[href^="mailto:"]').count(), 13);
-        assert.ok(await page.locator('.media-registration-button').isDisabled());
+        assert.equal(await page.locator('.media-registration, .media-registration-button, #media-registration-note').count(), 0, 'The registration placeholder is removed');
         assert.equal(await page.locator('.section-navigation-hero nav a').count(), 3);
+        assert.equal(await page.locator('#mission-overview, a[href="#mission-overview"]').count(), 0, 'Mission overview has moved to FAQs');
 
       }
       if (["dr1-foundation.html", "q1-release.html", "royal-society-exhibition.html"].includes(file)) {
@@ -1083,6 +1315,7 @@ try {
       const audience = page.getByRole("navigation", { name: "Audience navigation" });
       assert.equal(await audience.getByRole("link", { name: "For Scientists", exact: true }).getAttribute("href"), "scientists.html");
       assert.equal(await audience.getByRole("link", { name: "For Media", exact: true }).getAttribute("href"), "media.html");
+      assert.equal(await audience.getByRole("link", { name: "FAQs", exact: true }).getAttribute("href"), "faqs.html");
       assert.equal(await audience.locator(".audience-tab-scientists").evaluate(element => getComputedStyle(element).borderBottomLeftRadius), "0px", "Scientists tab has a straight edge");
       assert.equal(await page.locator("h1").count(), 1);
       assert.equal(await page.locator("main").count(), 1);
@@ -1111,7 +1344,7 @@ try {
       assert.ok(await page.locator("main").evaluate(element => element === document.activeElement));
       await page.setViewportSize({ width: 320, height: 256 });
       assert.ok(await page.locator(".utility-announcement").isHidden(), "Mobile retains the compact top bar");
-      assert.equal(await page.locator('.utility-controls > a[href="faqs.html"]').count(), 0, "Inactive FAQ link is removed");
+      assert.equal(await page.locator('.utility-controls > a[href="faqs.html"]').count(), 0, "The FAQ link belongs to the shared audience group");
       assert.ok(await page.locator(".utility-socials").isVisible());
       assert.ok(await page.locator(".theme-toggle").isVisible());
       assert.equal(await page.locator(".announcement-message").count(), 0, "The Breaking announcement is removed");
@@ -1139,7 +1372,7 @@ try {
       await page.keyboard.press("Enter");
       assert.ok(await page.locator(".mobile-navigation-dialog").evaluate(element => element.open));
       assert.equal(await page.locator(".mobile-navigation-dialog .mobile-navigation-content > .audience-tabs").count(), 1, "Audience links move into the mobile menu without duplication");
-      for (const name of ["For Scientists", "For Media"]) {
+      for (const name of ["For Scientists", "For Media", "FAQs"]) {
         const tab = audience.getByRole("link", { name, exact: true });
         await tab.focus();
         assert.ok(await tab.evaluate(element => element === document.activeElement));
@@ -1147,15 +1380,11 @@ try {
       }
       await checkReflow(page, `${file} mobile menu`);
       assert.ok(await page.locator(".header-tools").evaluate(element => element.querySelector(".menu > summary").getBoundingClientRect().right <= element.querySelector(".site-search-button").getBoundingClientRect().left), "Menu and search controls do not overlap with enlarged text");
-      const science = page.locator(".mobile-navigation-dialog .mobile-science-menu");
-      assert.equal(await science.locator("summary").innerText(), "THE SCIENCE", "The Science itself opens the dropdown");
-      assert.ok(await science.locator('a[href="science.html#dark-matter"]').isHidden());
-      await science.locator("summary").focus();
-      await page.keyboard.press("Enter");
-      assert.ok(await science.locator('a[href="science.html#dark-matter"]').isVisible());
-      await checkReflow(page, `${file} science dropdown`);
-      await page.keyboard.press("Escape");
-      assert.equal(await science.getAttribute("open"), null);
+      const science = page.locator('.mobile-navigation-dialog a[href="science.html"]');
+      assert.equal(await science.count(), 1, 'Science is a direct mobile link');
+      assert.equal(await page.locator('.mobile-science-menu').count(), 0);
+      await science.focus();
+      assert.ok(await science.evaluate(element => element === document.activeElement));
       await page.keyboard.press("Escape");
       assert.ok(await page.locator(".mobile-navigation-dialog").evaluate(element => !element.open));
       assert.ok(await page.locator(".menu > summary").evaluate(element => element === document.activeElement));
@@ -1187,27 +1416,8 @@ try {
     images.forEach(image => image.loading = "eager");
     await Promise.all(images.map(image => image.decode()));
   });
-  const desktopScience = page.locator(".desktop-navigation details").first();
-  assert.equal(await page.locator(".desktop-navigation details").count(), 1, "Only the available Science menu has a dropdown");
-  for (const menu of [desktopScience]) {
-    assert.equal(await menu.locator("summary").evaluate(element => getComputedStyle(element, "::after").content), "none", "No plus/minus icon is added to the summary");
-    await menu.locator("..").locator(":scope > a").hover();
-    assert.ok(await menu.evaluate(element => element.open), "Hover opens the native dropdown");
-    await menu.locator(".nav-submenu a").first().hover();
-    assert.ok(await menu.evaluate(element => element.open), "Pointer can move into the dropdown");
-    await page.keyboard.press("Escape");
-    assert.equal(await menu.evaluate(element => element.open), false, "Escape dismisses a hover menu without moving the pointer");
-    await page.mouse.move(0, 700);
-    await menu.locator("summary").focus();
-    await page.keyboard.press("Enter");
-    assert.ok(await menu.evaluate(element => element.open), "Keyboard opens the dropdown");
-    await page.keyboard.press("Tab");
-
-    assert.ok(await menu.locator(".nav-submenu :is(a, button)").first().evaluate(element => element === document.activeElement), "Tab reaches the first section control, including its coming-soon status");
-    await page.keyboard.press("Escape");
-    assert.equal(await menu.evaluate(element => element.open), false);
-    await menu.locator("summary").blur();
-  }
+  assert.equal(await page.locator('.desktop-navigation details').count(), 0, 'Primary navigation has no dropdown');
+  assert.equal(await page.locator('.desktop-navigation .primary-nav a[href="science.html"]').count(), 1);
   assert.equal(await page.locator(".site-search-button .control-panel").count(), 1, "Homepage search retains its decorative spacecraft background");
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 1280, height: 720 }, { width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 375, height: 812 }]) {
     await page.setViewportSize(viewport);
@@ -1512,7 +1722,8 @@ try {
   assert.equal(await fallback.locator(".news-story-card > a").count(), 3, "All news stories remain linked without JavaScript");
   assert.ok(await fallback.locator(".news-card-controls").isHidden(), "No inactive news controls are shown without JavaScript");
   assert.ok(await fallback.locator(".image-card-controls").isHidden(), "Inactive image controls are hidden without JavaScript");
-  assert.equal(await fallback.getByRole("navigation", { name: "More Euclid highlights" }).getByRole("link").count(), 4, "Other slide destinations remain available without JavaScript");
+  assert.equal(await fallback.getByRole("navigation", { name: "More Euclid highlights" }).getByRole("link").count(), 4, "Available slide destinations remain linked without JavaScript");
+  assert.ok(await fallback.getByRole("navigation", { name: "More Euclid highlights" }).getByRole("button", { name: "Explore the technology", exact: true }).isVisible(), "The technology action remains available with its coming-soon state without JavaScript");
   assert.equal(await fallback.locator(".star-motion-toggle, .announcement-toggle").count(), 0);
   assert.ok(await fallback.locator(".motion-setting").isHidden());
   assert.equal(await fallback.locator(".star-glow").first().evaluate(element => getComputedStyle(element).animationName), "none", "No-script glows remain static");
@@ -1520,7 +1731,7 @@ try {
   const resourceFallback = await noScript.newPage();
   await resourceFallback.goto(pageUrl("resources.html"));
   assert.ok(await resourceFallback.locator("[data-resource-filters]").isHidden(), "Without JavaScript, inactive filter controls stay hidden");
-  assert.equal(await resourceFallback.locator("[data-resource-item]:visible").count(), 8, "All tagged resources remain available without JavaScript");
+  assert.equal(await resourceFallback.locator("[data-resource-item]:visible").count(), 9, "All tagged resources remain available without JavaScript");
   const spectroscopyFallback = await noScript.newPage();
   await spectroscopyFallback.goto(pageUrl("dr1-foundation.html"));
   const stillComparison = spectroscopyFallback.locator("[data-image-comparison]");

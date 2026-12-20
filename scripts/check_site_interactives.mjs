@@ -92,18 +92,20 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const retiredGallery = await page.request.get(new URL("euclid-image-gallery.html", base).href);
   assert.equal(retiredGallery.status(), 404, "The retired gallery page is no longer published");
-  await page.goto(new URL("euclid-orbit.html?contrast=high", base).href);
+  await page.goto(new URL("science.html?contrast=high#orbit", base).href);
+  const orbitFrame = page.frameLocator('.science-orbit-frame');
+  await orbitFrame.locator('#orbit-webgl').waitFor();
   await page.waitForTimeout(1500);
   assert.equal(await page.locator("h1").count(), 1);
-  assert.equal(await page.locator("#space-view").count(), 1);
-  assert.equal(await page.locator('#tour-launch, #orbit-tour, #tour-announcement').count(), 0, "Guided tour is temporarily removed");
+  assert.equal(await orbitFrame.locator("#space-view").count(), 1);
+  assert.equal(await orbitFrame.locator('#tour-launch, #orbit-tour, #tour-announcement').count(), 0, "Guided tour is temporarily removed");
   assert.equal(await page.locator('.brand :is(img, svg):visible').count(), 1, "Orbit uses one visible shared header logo");
   assert.equal(await page.locator('.app-header').evaluate(e=>getComputedStyle(e,'::before').content), 'none', "No old logo mask is painted behind the shared logo");
 
   assert.equal(await page.locator('.orbit-story, #info-button, #info-dialog').count(), 0, "Orbit explanatory panel and information popup are removed");
   assert.equal(await page.getByText('Explore the spacecraft and its place in space.', {exact:true}).count(), 0);
-  assert.equal(await page.locator('#space-view').getAttribute('tabindex'), '0', "The scene retains keyboard camera access");
-  await page.locator('#space-view').focus();
+  assert.equal(await orbitFrame.locator('#space-view').getAttribute('tabindex'), '0', "The scene retains keyboard camera access");
+  await orbitFrame.locator('#space-view').focus();
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('+'); await page.keyboard.press('6');
 
   assert.equal(await page.locator(".app-header").count(), 1);

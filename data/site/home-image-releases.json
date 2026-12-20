@@ -335,51 +335,6 @@
       "thumbnail": "images/euclid-gallery/ngc-6397-thumb.webp",
       "thumbnailWidth": 480,
       "thumbnailHeight": 480
-    },
-    {
-      "id": "first-vis",
-      "title": "First light · visible",
-      "alt": "An early black-and-white test exposure showing stars and galaxies, with unprocessed detector marks.",
-      "date": "2023-07-31",
-      "source": "https://www.esa.int/ESA_Multimedia/Images/2023/07/Early_commissioning_test_image_VIS_instrument",
-      "download": "https://media.esa.int/legacy/web/images/esa_multimedia/images/2023/07/early_commissioning_test_image_vis_instrument/25030329-1-eng-GB/Early_commissioning_test_image_VIS_instrument.png?dl",
-      "credit": "ESA/Euclid/Euclid Consortium/NASA",
-      "width": 1920,
-      "height": 1080,
-      "image": "images/euclid-gallery/first-vis.webp",
-      "thumbnail": "images/euclid-gallery/first-vis-thumb.webp",
-      "thumbnailWidth": 480,
-      "thumbnailHeight": 270
-    },
-    {
-      "id": "first-nisp",
-      "title": "First light · infrared",
-      "alt": "An early infrared test exposure of stars and galaxies seen by Euclid’s NISP instrument.",
-      "date": "2023-07-31",
-      "source": "https://www.esa.int/ESA_Multimedia/Images/2023/07/Early_commissioning_test_image_NISP_instrument",
-      "download": "https://media.esa.int/legacy/web/images/esa_multimedia/images/2023/07/early_commissioning_test_image_nisp_instrument/25030419-1-eng-GB/Early_commissioning_test_image_NISP_instrument.png?dl",
-      "credit": "ESA/Euclid/Euclid Consortium/NASA",
-      "width": 1920,
-      "height": 1080,
-      "image": "images/euclid-gallery/first-nisp.webp",
-      "thumbnail": "images/euclid-gallery/first-nisp-thumb.webp",
-      "thumbnailWidth": 480,
-      "thumbnailHeight": 270
-    },
-    {
-      "id": "first-spectra",
-      "title": "First light · spectra",
-      "alt": "Starlight is stretched into short streaks in an early test of Euclid’s spectroscopy instrument.",
-      "date": "2023-07-31",
-      "source": "https://www.esa.int/ESA_Multimedia/Images/2023/07/Early_commissioning_test_image_NISP_instrument_grism_mode",
-      "download": "https://media.esa.int/legacy/web/images/esa_multimedia/images/2023/07/early_commissioning_test_image_nisp_instrument_grism_mode/25030509-1-eng-GB/Early_commissioning_test_image_NISP_instrument_grism_mode.png?dl",
-      "credit": "ESA/Euclid/Euclid Consortium/NASA",
-      "width": 1920,
-      "height": 1920,
-      "image": "images/euclid-gallery/first-spectra.webp",
-      "thumbnail": "images/euclid-gallery/first-spectra-thumb.webp",
-      "thumbnailWidth": 480,
-      "thumbnailHeight": 480
     }
   ]
 }

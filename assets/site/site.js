@@ -44,7 +44,7 @@
       const visibleCount = items.filter(item => !item.hidden).length;
       resourceLibrary.querySelectorAll("[data-events-placeholder]").forEach(message => { message.hidden = message.dataset.eventsPlaceholder !== audience || visibleCount > 0; });
       const label = audience === "all" ? "all audiences" : button.textContent.trim().toLocaleLowerCase();
-      status.textContent = resourceLibrary.hasAttribute("data-events-library") ? `Showing ${audience === "all" ? "all events" : `${audience} events`}.${audience === "upcoming" && !visibleCount ? " Dates coming soon." : ""}` : resourceLibrary.hasAttribute("data-people-library") ? `Showing portraits captured at ${audience === "all" ? "all events" : button.textContent.trim()}.` : `Showing resources for ${label}.`;
+      status.textContent = resourceLibrary.hasAttribute("data-events-library") ? `Showing ${audience === "all" ? "all events" : `${audience} events`}.${audience === "upcoming" && !visibleCount ? " Dates coming soon." : ""}` : resourceLibrary.hasAttribute("data-people-library") ? (audience === "all" ? 'Showing all portraits.' : `Showing portraits from ${audience}.`) : `Showing resources for ${label}.`;
     };
     buttons.forEach(button => button.addEventListener("click", () => selectAudience(button)));
     if (resourceLibrary.hasAttribute("data-events-library")) {
@@ -57,7 +57,8 @@
       }));
     }
     filters.hidden = false;
-    selectAudience(buttons[0]);
+    const requestedAudience = !resourceLibrary.hasAttribute('data-events-library') && !resourceLibrary.hasAttribute('data-people-library') ? new URLSearchParams(location.search).get('audience') : null;
+    selectAudience(buttons.find(button => button.dataset.resourceFilter === requestedAudience) || buttons[0]);
   }
   const searchButton = document.querySelector(".app-header .site-search-button");
   const searchDialog = document.getElementById("site-search-panel");

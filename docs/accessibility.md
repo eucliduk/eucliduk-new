@@ -2739,3 +2739,309 @@ highlight, all sharing actions, dismissal, radii, narrow/enlarged layouts, touch
 and contrast alternatives. The required homepage runner completed its page checks
 then hit the existing footer-logo decoding error at line 1172; output is in
 `.build/accessibility/bookmark-hover-fix`. Manual release limitations remain.
+
+
+Cookie confirmation display · 20 December 2026: successful allow/reject choices
+no longer add a visible box below the footer. The polite status announcement
+remains available to assistive technology, storage failures remain visible, and
+the footer Cookie settings link is unchanged. Updated shared asset versions.
+Chromium 141.0.7390.37 cookie checks passed in light/dark themes, including
+consent/revocation, persistence, keyboard dialog focus/return, blocked storage,
+320px reflow with 200% text and text spacing, and the no-script fallback.
+Four axe-core 4.14.0 scans reported no violations. Reviewed incomplete entries
+concern existing image/shaped-control contrast and navigation/search aria-controls;
+they remain manual-review items. Report:
+`.build/accessibility/cookie-confirmation/report.json`. The focused runner then
+hit the previously documented image-decoding failure at line 1190; the full
+runner was stopped while waiting on unrelated sky-viewer screenshots. These
+results are not a full-suite pass. Actual browser zoom, preference overrides,
+screen readers and speech control remain manual release checks.
+
+Homepage first-light removal · 20 December 2026: removed the visible, infrared
+and spectra commissioning cards from the shared image catalogue. Rebuilt the
+homepage, identical euclid-home.html fallback and shared search indexes; 22 cards
+remain. Verified generated changes contain only those removals/index updates.
+Chromium 141.0.7390.37 focused checks passed for keyboard previous/next controls,
+1440px/320px layouts in both themes, 200% text with WCAG text spacing at 320px,
+and the JavaScript-disabled fallback. Four scoped axe-core 4.14.0 scans reported
+no violations; reviewed incomplete results concern the unchanged photographic
+caption backgrounds and still need visual contrast review. Report:
+`.build/accessibility/remove-first-light/gallery-report.json`.
+The required homepage accessibility runner stopped at its existing wide-button
+arrow assertion (line 1048). Its separate exact-zero carousel-scroll assertion
+also timed out; focused checks verified both directions move correctly. These
+are not full-suite or conformance passes. Actual zoom, preference overrides,
+screen readers and speech control remain manual release checks.
+
+Detective slide caption/actions · 20 December 2026: replaced the placeholder
+caption with the supplied science/UK collaboration text. Added Science goals
+(science.html) and Explore the technology, preserving the shared technology
+coming-soon state. Rebuilt homepage, identical fallback and shared search indexes.
+Chromium 141.0.7390.37 focused checks passed for keyboard slide selection,
+1280px/390px/320px reflow, 200% text with WCAG spacing, caption/control separation,
+both themes and contrast settings, and the JavaScript-disabled fallback.
+Four scoped axe-core 4.14.0 scans had no violations. Reviewed incomplete results
+concern existing photographic heading/caption contrast; visual review remains
+required. Report: `.build/accessibility/detective-caption-focused/report.json`.
+The required homepage runner stopped at the unchanged wide-button arrow
+assertion (now line 1052). This is not a full-suite or conformance pass; actual
+browser zoom, preference overrides, screen readers and speech control remain
+manual release checks.
+
+Secondary classroom collection and CTA lettering · 20 December 2026: added
+Euclid Mission Classroom Activities using the supplied STEM Learning link and
+existing ESERO artwork, tagged Secondary school. Nine resource cards now appear
+under All, three under Secondary school. Rebuilt shared pages/search indexes.
+The coming-soon wide buttons now explicitly inherit body typography with 700
+weight and use the shared button text colour, correcting pale lettering inherited
+from the hero. The Science goals and Explore the technology actions have matching
+computed family, size, weight, line height and resting colour in Chromium
+141.0.7390.37 and WebKit 26.0; the WebKit screenshot was inspected.
+Both engines passed resource filtering with keyboard/focus, new link/search
+index checks, 320px reflow at 200% text with WCAG spacing, and the no-script
+resource fallback. Four scoped axe-core 4.14.0 WCAG scans had no violations or
+incomplete entries. Report:
+`.build/accessibility/secondary-and-button-focused/report.json`.
+An unrestricted scoped scan also surfaced the existing h1-to-h3 resource-card
+heading-order gap; it remains a follow-up and is not a passing result. The
+required resources runner stopped at the existing wide-button arrow assertion
+(line 1055). The external collection returned a browser challenge to the text
+fetch; no detailed activity claims were added. Actual zoom, preference overrides,
+screen readers and speech control remain manual release checks; no conformance
+claim is made.
+
+Primary classroom card copy · 20 December 2026: renamed the primary ESERO card
+Euclid Primary Classroom Activities and replaced the provider-only description
+with a sentence matching the secondary card's style and identifying primary
+school pupils. Rebuilt resource pages/search indexes. Chromium 141.0.7390.37
+focused checks passed for copy, existing link, primary filter, keyboard focus,
+320px reflow with 200% text/WCAG spacing, search and no-script fallback. The
+changed title/description axe WCAG scan had no violations or incomplete results.
+The required resources runner still stops at the existing arrow assertion at
+line 1055; previous manual release checks and limitations remain applicable.
+
+Humans year filters · 20 December 2026: removed the visible Captured at label;
+kept a visually hidden Filter portraits by year group label. Controls now show
+All, 2023, 2024 and 2025, with both 2024 events combined. Counts are 19/5/10/4;
+original event metadata, portrait order and all profiles remain. Updated status
+announcements to year-based wording and rebuilt shared pages/search indexes.
+Chromium 141.0.7390.37 focused checks passed keyboard filtering/focus, pressed
+state, announcements, 320px reflow at 200% text with WCAG spacing, 44px targets,
+forced colours and the no-script fallback. Four scoped WCAG axe-core 4.14.0 scans
+had no violations or incomplete results. Report:
+`.build/accessibility/humans-year-filters-focused/report.json`.
+The required Humans runner passed the new year-filter assertions then failed
+on the existing standard-design gold current-menu link contrast. That is not a
+full-suite pass; documented standard palette and manual release limitations apply.
+
+Gallery footer alignment · 20 December 2026: grouped the gallery description
+and credit on the left of a shared footer row, vertically centred with the
+previous/next buttons on the right. The row wraps naturally when space is short;
+arrows remain below the image list, in previous/next source order. Rebuilt the
+homepage, identical no-script fallback and shared asset versions.
+Chromium 141.0.7390.37 and WebKit 26.0 checks passed at 1440/906/390/320px in both
+themes, including keyboard next/focus, 320px reflow at 200% text with WCAG spacing,
+forced colours and no-script text/credit visibility. WebKit desktop/enlarged
+screenshots were inspected. Four scoped axe-core 4.14.0 WCAG scans reported no
+violations or incomplete checks. Report:
+`.build/accessibility/gallery-footer-focused/report.json`.
+The required homepage runner still stops at the existing wide-button arrow
+assertion (now line 1060); no full-suite or conformance pass is claimed. Actual
+browser zoom, preference overrides, screen readers and speech control remain
+manual release checks.
+
+Header copy refinements · 20 December 2026: split the requested final homepage
+science sentence into its own paragraph; removed Euclid UK above Latest news;
+removed Explore Euclid above The Science and used the shared responsive compact
+header to place its introduction to the right on desktop, stacked on mobile.
+Generated compatibility pages and search indexes were rebuilt. Chromium
+141.0.7390.37 and WebKit 26.0 checks verified header positioning/reflow, and the
+homepage paragraph/no-script fallback was checked at 320px with enlarged text.
+The subsequent typography/scrolling-header demonstration was reverted at the
+user's request, retaining these explicit content edits and earlier site changes.
+Chromium verified the restored constant header gradient and original body text
+size. Required homepage/news runs retain the existing wide-button arrow failure;
+manual release checks and previous conformance limitations remain applicable.
+
+Footer resource destinations · 20 December 2026: Resources now lists Primary
+Schools, Secondary Schools, Engagement and Media in that order. School and
+engagement links open the matching resource audience via the audience query
+parameter; Media opens media.html. Invalid audiences use All. Rebuilt shared
+pages, compatibility URLs and cache versions, retaining the existing responsive
+footer display. Extended the accessibility runner to exercise keyboard footer
+navigation and initial filter selection/reload.
+Chromium 141.0.7390.37 and WebKit 26.0 focused checks passed for link names/order,
+keyboard navigation, matching audiences/counts, manual filter changes, reload,
+invalid queries, Media navigation, narrow enlarged/spaced text and no-script
+navigation. Without JavaScript, audience links reach the complete resource list.
+Four scoped axe-core 4.14.0 WCAG scans in both themes/contrast variants had no
+violations or incomplete entries. Report:
+`.build/accessibility/footer-resources-focused/report.json`.
+The required resource runner passed the new navigation checks then stopped at
+the existing wide-button arrow assertion (line 1088); no full-suite/conformance
+pass is claimed. Manual release checks remain applicable.
+
+Science orbit section · 20 December 2026: added Where is Euclid? after Finding
+the cosmic clues, with visible model context/keyboard instructions, a local
+lazy-loaded orbit frame and a standalone-view link. The Science menu now targets
+science.html#orbit. The frame reuses existing scene markup, trajectory data and
+renderer, has no duplicate masthead/footer, and follows the parent theme and
+contrast choices. Added a no-script explanation, larger timeline target, matching
+Now accessible name and wrapping enlarged survey/date text. The superseded
+standalone masthead-overlay work was removed; its previous layout remains.
+
+New Scientist Live case-study header · 20 December 2026: extracted the existing
+article into data/site/new-scientist-live-case-study.html and now generate its
+page using the shared article shell. Replaced stale announcement/header/search
+markup with the current static partner bar and shared navigation/footer. Verified
+article markup is preserved exactly, with noindex/nofollow retained and no search
+listing added for the case study.
+
+Chromium 141.0.7390.37 and WebKit 26.0 focused checks passed embedded orbit camera
+and timeline keyboard access, preference synchronization, Tab exit, mobile layout,
+no-script fallbacks and case-study desktop/mobile header/menu focus return.
+Chromium also verified enlarged/spaced text inside the frame at 320px, including
+survey control bounds and visible timeline text. Screenshots were inspected.
+Six scoped axe-core 4.14.0 WCAG scans reported no violations. Embedded orbit
+high-contrast scans had no incomplete results. Reviewed case-header incomplete
+items concern the shared search button's aria-controls reference to its closed
+dialog; manual review remains required. Report:
+`.build/accessibility/science-orbit-and-case-header/report.json`.
+Required Science checks passed the new orbit tests before the existing wide-button
+arrow assertion; the case-study run passed its new header tests before the
+existing image-decoding failure. Neither is a full-suite pass. Actual browser
+zoom, screen readers, speech control and physical-browser usability remain
+manual release checks; no conformance claim is made.
+
+Science/Media refinements · 20 December 2026: the Science introduction is now
+right-aligned, and its section headings match the press-release headline size
+(clamp 2.25rem/4.2vw/4rem). Where is Euclid uses the supplied L2 paragraph with
+L2 emphasized; the requested explanatory/instruction paragraphs and standalone
+link were removed. Its native fullscreen button matches the sky viewer's icon,
+stroke, enter/exit labels, exit X and focus return. The frame allows fullscreen,
+reports API rejection honestly and hides the action where unsupported. Old
+orbit.html/euclid-orbit.html addresses now redirect to science.html#orbit, and
+search results point to the section instead of a separate viewer.
+
+Compared the Abell 2390 interaction against the live rssse.html source. Removed
+the 20.445%–63.555% centre clamps; the lens now tracks 0–100% across the image,
+using the reference radius limits, reveal/rim geometry, visibility on pointer
+entry/exit, touch capture/release and 4%/10% keyboard steps. Retained native
+button operation, Home-to-centre and full-map access. Restored the reference
+area-sampled two-oscillator sonification; sound remains opt-in and fades on exit,
+blur, page hiding and off-screen movement. Only image/glass decoration is clipped;
+the external focus outline and surrounding text remain outside that clipping.
+
+Media now has Mission overview with the two moved core-science paragraphs, the
+moved UK-contributions paragraph and the additional dark-energy/legacy passages.
+The latter were added without removing their Science sections. Preserved the
+VIS, NISP and legacy-science links and emphasis; overview has eight paragraphs.
+Added its on-page navigation link and removed the registration placeholder.
+Rebuilt shared pages, compatibility URLs and search indexes.
+
+Chromium 141.0.7390.37 and WebKit 26.0 checks passed edge tracking on all sides,
+mouse/touch/keyboard behaviour, opt-in sound state, fullscreen API state/error
+handling, native fullscreen entry and exit, route redirects, copy/heading size/
+alignment checks, preserved Media links, 320px enlarged/spaced reflow and
+JavaScript-disabled content. Audio was separately tested with mocked output:
+pitch increases over stronger density and gain fades on pointer exit.
+Reports: `.build/accessibility/science-final-refinements/report.json` and
+`.build/accessibility/media-complete-overview-focused/report.json`.
+Ten focused axe-core 4.14.0 WCAG scans reported no violations. Reviewed incomplete
+Science heading-contrast checks remain manual-review items; Media overview scans
+had no incomplete items. Required Science checks still hit the existing wide-button
+arrow assertion; Media checks hit the pre-existing media-image-link count mismatch
+(two versus three). These are not full-suite passes. Actual 400% browser zoom,
+OS preferences, screen readers, speech control and physical-browser usability
+remain manual release checks; no conformance claim is made.
+
+
+### 20 December 2026 — simplified Science navigation and orbit controls
+
+The Science navigation is now a direct page link on desktop and mobile. The
+Science orbit has no survey/release overlays, gesture/scale notes, endpoint
+captions or secondary object captions. Date, time, play/pause and the labelled
+native date slider remain, placed at the bottom right without a panel background.
+Keyboard instructions and the non-WebGL/no-JavaScript explanation remain.
+The DR1 issue date is 12 November 2026, including its machine-readable date.
+
+Chromium 141.0.7390.37 and WebKit 26.0 checks passed timeline keyboard changes,
+play/pause, absence of the removed captions, transparent controls, 320px reflow,
+200% text with WCAG spacing, the direct desktop Science link and updated release
+date. Desktop and mobile screenshots were reviewed. Scoped axe-core 4.14.0
+checks of the time controls reported zero violations in both browsers. Both
+flagged text contrast for manual review against the canvas; the light date/time
+text was visually reviewed against the dark scene, but contrast across all scene
+positions is not established (`.build/orbit-minimal-report.json`). The required Science suite
+was run and still stops at the existing wide coloured button arrow assertion;
+this is not a full-suite pass. Actual browser zoom, screen-reader and speech
+control checks remain manual release work; no conformance claim is made.
+
+
+### 20 December 2026 — orbit playback buttons and rolling date limit
+
+Replaced the visible Science date slider with native Rewind 30 days, Play/Pause
+and Forward 30 days buttons. Kept date-only text alongside them; the time/Now
+row is hidden. Buttons have 44px minimum targets, visible keyboard focus,
+accessible names and descriptive tooltips. Keyboard instructions describe the
+new controls. The Science orbit now interpolates and clips the trajectory to the
+visitor's current timestamp on load, using the established sky-viewer clipping
+function. Forward cannot exceed that endpoint.
+
+Chromium 141.0.7390.37 and WebKit 26.0 passed checks with simulated visit dates
+of 10 August and 20 December 2026: initial date, keyboard rewind, forward return,
+repeated forward clamping and play/pause. Both passed 320px reflow and 200% text
+with WCAG spacing. Four scoped axe-core 4.14.0 control checks reported no
+violations; canvas-background text contrast remained incomplete and requires
+manual review across scene positions. Report: `.build/orbit-buttons-report.json`.
+This does not establish WCAG conformance or screen-reader usability.
+
+The required Science accessibility run was repeated after this change; it stops
+at the pre-existing wide coloured button arrow assertion (line 1275), so it is
+not a full-suite pass. Final scene/control screenshot reviewed in Chromium.
+
+
+### 20 December 2026 — continuous orbit playback and stable controls
+
+The Science orbit reserves a fixed-width date column, stacking beneath the
+controls on narrow layouts. Buttons retain identical coordinates for short and
+long dates. Rewind and fast forward now toggle continuous playback at three
+times the normal speed; the central Pause stops either direction. Clicking an
+active direction again also stops. Trajectory positions interpolate each frame;
+playback stops at launch or the visit's current timestamp. Native buttons retain
+44px targets, focus indicators and pressed state on active direction controls.
+Moon and Euclid distance captions are restored; the Earth day/night caption,
+gesture notes and slider remain absent from the visible interface.
+
+Chromium 141.0.7390.37 and WebKit 26.0 passed continuous multi-frame date changes,
+keyboard activation, pause persistence, forward endpoint clamping, matching
+control coordinates for three different date lengths at 1280px and 320px,
+restored distance text, and reflow with 200% text/WCAG spacing. Scoped axe-core
+4.14.0 checks found no violations; text contrast against the scene remains an
+incomplete manual-review item. Mobile screenshots were reviewed. Report:
+`.build/orbit-continuous-report.json`. This is not a conformance claim; actual
+browser zoom, screen-reader and speech-control review remain release work.
+
+The required Science accessibility run was repeated and stops at the existing
+wide coloured button arrow assertion, rather than completing the suite.
+
+
+### 20 December 2026 — prepared publication excluding the sky viewer
+
+Prepared from GitHub main 14a553f, preserving newer remote orbit/lunar data and
+the published Q2 explorer, DR1 map, DR1 viewer directory and dedicated styles.
+The unfinished sky viewer, its assets/data/dependencies and links are excluded.
+Existing homepage destinations remain dr1-data.html and q2release.html.
+The Science orbit, FAQs, school resources, footer/navigation, gallery, captions
+and corrected DR1 dates are included. No missing local references were found
+in generated changed HTML. The main development checkout remains untouched.
+
+All 14 CMS unit tests pass. The public WordPress import and build succeeded,
+with zero eligible posts; its published-content checker accordingly ran zero
+post scans. Chromium 141.0.7390.37 smoke checks passed identical homepage/fallback,
+JavaScript-disabled content, viewer links and 320px reflow with 200% text and
+WCAG spacing in both themes/contrast choices. The complete accessibility runner
+passed its privacy and CMS checks, then stopped at the previously documented
+light/standard gold current-page Humans navigation contrast failure. This is
+not a passing full-suite result. Actual browser zoom, assistive technology and
+manual-release limitations recorded above still apply.

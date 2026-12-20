@@ -41,6 +41,7 @@
     closeSettings();
     if (focusInNotice) document.querySelector('main')?.focus({ preventScroll: true });
     else if (focusedPlaceholder && choice === 'allow') focusedPlaceholder.querySelector('iframe').focus({ preventScroll: true });
+    status.classList.toggle('privacy-status-error', !saved);
     status.textContent = saved ? (choice === 'allow' ? 'External media allowed. You can change this in Cookie settings.' : 'Optional cookies rejected. External media remain blocked.') : 'Your choice applies to this page, but could not be saved in this browser. You may be asked again on another page.';
   };
   document.querySelectorAll('[data-privacy-choice]').forEach(button => button.addEventListener('click', () => choose(button.dataset.privacyChoice)));

@@ -4,51 +4,101 @@ const density = [[0.016, 0.015, 0.01, 0.009, 0.008, 0.008, 0.007, 0.006, 0.007, 
 const reveal = document.querySelector('[data-matter-reveal]');
 if (!reveal) return;
 const frame = reveal.querySelector('.matter-frame');
-const x = { value: 50 };
-const y = { value: 55 };
 const full = reveal.querySelector('[data-matter-full]');
 const sound = reveal.querySelector('[data-matter-sound]');
+let x = 50, y = 55, revealRadius = 0;
 let audio, enabled = false, engaged = false;
+
 function intensity() {
-  const row = Math.min(density.length - 1, Math.round(Number(y.value) / 100 * (density.length - 1)));
-  const col = Math.min(density[0].length - 1, Math.round(Number(x.value) / 100 * (density[0].length - 1)));
-  return Math.pow(density[row][col], .58);
+  const box = frame.getBoundingClientRect();
+  const imageSize = Math.max(box.width, box.height);
+  if (!imageSize) return 0;
+  const centreX = (x / 100 * box.width - (box.width - imageSize) / 2) / imageSize;
+  const centreY = (y / 100 * box.height - (box.height - imageSize) / 2) / imageSize;
+  const sampleRadius = revealRadius / imageSize;
+  const rows = density.length, cols = density[0].length;
+  const sample = (nx, ny) => {
+    const px = Math.max(0, Math.min(1, nx)) * (cols - 1);
+    const py = Math.max(0, Math.min(1, ny)) * (rows - 1);
+    const x0 = Math.floor(px), y0 = Math.floor(py);
+    const x1 = Math.min(cols - 1, x0 + 1), y1 = Math.min(rows - 1, y0 + 1);
+    const tx = px - x0, ty = py - y0;
+    const top = density[y0][x0] * (1 - tx) + density[y0][x1] * tx;
+    const bottom = density[y1][x0] * (1 - tx) + density[y1][x1] * tx;
+    return top * (1 - ty) + bottom * ty;
+  };
+  let total = 0, count = 0;
+  for (let gy = -4; gy <= 4; gy++) for (let gx = -4; gx <= 4; gx++) {
+    const dx = gx / 4, dy = gy / 4;
+    if (dx * dx + dy * dy > 1) continue;
+    total += sample(centreX + dx * sampleRadius, centreY + dy * sampleRadius);
+    count++;
+  }
+  return count ? Math.pow(Math.min(1, total / count), .58) : 0;
 }
 function updateSound() {
   if (!audio) return;
+  const now = audio.context.currentTime;
+  if (!enabled || !engaged || document.hidden) {
+    audio.master.gain.setTargetAtTime(0, now, .12);
+    return;
+  }
   const strength = intensity();
-  audio.gain.gain.setTargetAtTime(enabled && engaged && !document.hidden ? .018 + strength * .16 : 0, audio.context.currentTime, .12);
-  audio.osc.frequency.setTargetAtTime(95 + strength * 1050, audio.context.currentTime, .055);
+  audio.master.gain.setTargetAtTime(.018 + strength * .16, now, .055);
+  audio.carrier.frequency.setTargetAtTime(95 + strength * 1050, now, .055);
+  audio.shimmer.frequency.setTargetAtTime(180 + strength * 2300, now, .055);
+  audio.filter.frequency.setTargetAtTime(260 + strength * 3600, now, .055);
+  audio.filter.Q.setTargetAtTime(4 + strength * 16, now, .055);
+  audio.shimmerGain.gain.setTargetAtTime(.01 + strength * .19, now, .055);
 }
 function update() {
-  frame.style.setProperty('--matter-x', `${x.value}%`);
-  frame.style.setProperty('--matter-y', `${y.value}%`);
+  frame.style.setProperty('--matter-x', `${x}%`);
+  frame.style.setProperty('--matter-y', `${y}%`);
+  reveal.classList.toggle('is-active', engaged);
   updateSound();
+}
+function resize() {
+  const box = frame.getBoundingClientRect();
+  const radius = Math.max(96, Math.min(190, Math.min(box.width, box.height) * .2));
+  revealRadius = Math.max(58, radius - Math.max(12, radius * .14));
+  frame.style.setProperty('--matter-reveal-radius', `${revealRadius}px`);
+  frame.style.setProperty('--matter-glass-size', `${radius * 512 / 155}px`);
+  update();
 }
 function move(event) {
   if (event.pointerType === 'touch' && !frame.hasPointerCapture(event.pointerId)) return;
   const box = frame.getBoundingClientRect();
-  x.value = String(Math.max(0, Math.min(100, (event.clientX - box.left) / box.width * 100)));
-  y.value = String(Math.max(0, Math.min(100, (event.clientY - box.top) / box.height * 100)));
-  engaged = true; update();
+  x = Math.max(0, Math.min(100, (event.clientX - box.left) / box.width * 100));
+  y = Math.max(0, Math.min(100, (event.clientY - box.top) / box.height * 100));
+  engaged = true;
+  if (enabled && audio?.context.state === 'suspended') audio.context.resume().catch(() => {});
+  update();
 }
-frame.addEventListener('pointerdown', event => { frame.setPointerCapture(event.pointerId); move(event); });
+frame.addEventListener('pointerenter', move);
 frame.addEventListener('pointermove', move);
-for (const name of ['pointerleave', 'pointerup', 'pointercancel']) frame.addEventListener(name, () => { engaged = false; updateSound(); });
+frame.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'mouse') frame.setPointerCapture(event.pointerId);
+  move(event);
+});
+frame.addEventListener('pointerup', event => {
+  if (event.pointerType === 'mouse') return;
+  if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
+  engaged = false; update();
+});
+for (const event of ['pointerleave', 'pointercancel', 'blur']) frame.addEventListener(event, () => { engaged = false; update(); });
+frame.addEventListener('focus', () => { engaged = true; update(); });
 frame.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (moves[event.key]) {
-    const step = event.shiftKey ? 5 : 1;
-    x.value = Math.max(0, Math.min(100, Number(x.value) + moves[event.key][0] * step));
-    y.value = Math.max(0, Math.min(100, Number(y.value) + moves[event.key][1] * step));
-  } else if (event.key === 'Home') { x.value = 50; y.value = 55; }
+    const step = event.shiftKey ? 10 : 4;
+    x = Math.max(0, Math.min(100, x + moves[event.key][0] * step));
+    y = Math.max(0, Math.min(100, y + moves[event.key][1] * step));
+  } else if (event.key === 'Home') { x = 50; y = 55; }
   else return;
   event.preventDefault(); engaged = true; update();
 });
 frame.addEventListener('click', event => { if (event.detail === 0) full.click(); });
-frame.addEventListener('focus', () => { engaged = true; updateSound(); });
-frame.addEventListener('blur', () => { engaged = false; updateSound(); });
 full.addEventListener('click', () => {
   const selected = full.getAttribute('aria-pressed') !== 'true';
   full.setAttribute('aria-pressed', String(selected));
@@ -60,24 +110,41 @@ full.addEventListener('click', () => {
 sound.addEventListener('click', async () => {
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
   if (!AudioEngine) { sound.setAttribute('aria-label', 'Sound unavailable'); sound.title = 'Sound unavailable'; sound.disabled = true; return; }
-  if (!audio) {
-    const context = new AudioEngine(); const osc = context.createOscillator(); const gain = context.createGain();
-    gain.gain.value = 0; osc.type = 'sine'; osc.connect(gain); gain.connect(context.destination); osc.start();
-    audio = { context, osc, gain };
+  try {
+    if (!audio) {
+      const context = new AudioEngine();
+      const carrier = context.createOscillator(), shimmer = context.createOscillator();
+      const carrierGain = context.createGain(), shimmerGain = context.createGain();
+      const filter = context.createBiquadFilter(), master = context.createGain();
+      carrier.type = 'sine'; shimmer.type = 'triangle';
+      carrier.frequency.value = 180; shimmer.frequency.value = 360;
+      carrierGain.gain.value = .7; shimmerGain.gain.value = .06;
+      filter.type = 'bandpass'; filter.frequency.value = 520; filter.Q.value = 7;
+      master.gain.value = 0;
+      carrier.connect(carrierGain); shimmer.connect(shimmerGain);
+      carrierGain.connect(filter); shimmerGain.connect(filter);
+      filter.connect(master); master.connect(context.destination);
+      carrier.start(); shimmer.start();
+      audio = { context, carrier, shimmer, shimmerGain, filter, master };
+    }
+    enabled = !enabled;
+    if (enabled) { await audio.context.resume(); engaged = true; }
+    sound.setAttribute('aria-pressed', String(enabled));
+    const label = enabled ? 'Disable sound' : 'Enable sound';
+    sound.setAttribute('aria-label', label); sound.title = label;
+    update();
+  } catch {
+    enabled = false; updateSound();
+    sound.setAttribute('aria-pressed', 'false');
+    sound.setAttribute('aria-label', 'Sound unavailable'); sound.title = 'Sound unavailable';
   }
-  enabled = !enabled;
-  sound.setAttribute('aria-pressed', String(enabled));
-  const label = enabled ? 'Disable sound' : 'Enable sound';
-  sound.setAttribute('aria-label', label); sound.title = label;
-  if (enabled) await audio.context.resume();
-  updateSound();
 });
-document.addEventListener('visibilitychange', () => { engaged = false; updateSound(); });
+document.addEventListener('visibilitychange', () => { engaged = false; update(); });
 window.addEventListener('pagehide', () => { enabled = false; updateSound(); audio?.context.close(); });
-new IntersectionObserver(entries => { if (!entries[0].isIntersecting) { engaged = false; updateSound(); } }).observe(frame);
-new ResizeObserver(update).observe(frame);
+new IntersectionObserver(entries => { if (!entries[0].isIntersecting) { engaged = false; update(); } }).observe(frame);
+new ResizeObserver(resize).observe(frame);
 reveal.querySelector('.matter-controls').hidden = false;
 reveal.querySelector('.matter-glass').hidden = false;
 reveal.classList.add('is-ready');
-update();
+resize();
 })();

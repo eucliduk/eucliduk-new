@@ -1,5 +1,10 @@
 /* Science and technology sections share the site's typography and themes. */
 .content-section[id] { scroll-margin-top: calc(var(--sticky-masthead-offset, 8rem) + 1rem); }
+.science-page-hero > p { text-align: right; justify-self: end; }
+/* Use the same headline scale as press-release articles. */
+:is(.science-introduction-copy, .cosmic-clues-copy, .science-orbit-section, .science-wide-section) > h2 { font-size: clamp(2.25rem, 4.2vw, 4rem); line-height: 1.12; }
+.science-orbit-frame { display: block; width: 100%; height: max(40rem, 75svh); margin-block: 1.5rem; border: 1px solid var(--ink); border-radius: var(--card-radius, .7rem); background: #000205; }
+.science-orbit-section > p { max-width: none; }
 .mission-design { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: start; }
 .mission-design > *, .mission-stats > * { min-width: 0; }
 .mission-stats { display: flex; flex-wrap: wrap; gap: 1.5rem; padding-block: 1.5rem; border-block: 1px solid currentColor; }
@@ -16,9 +21,13 @@
 .matter-frame > img { display: block; width: 100%; height: auto; }
 .matter-reveal.is-ready .matter-frame { aspect-ratio: 1; }
 .matter-reveal.is-ready .matter-frame > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.matter-reveal.is-ready .matter-overlay { clip-path: circle(13cqw at clamp(20.445%, var(--matter-x, 50%), 63.555%) clamp(20.445%, var(--matter-y, 55%), 63.555%)); }
+.matter-reveal.is-ready .matter-frame { cursor: none; touch-action: none; }
+.matter-reveal.is-ready .matter-overlay { clip-path: circle(var(--matter-reveal-radius, 0px) at var(--matter-x, 50%) var(--matter-y, 55%)); opacity: 0; }
+.matter-reveal.is-ready.is-active .matter-overlay, .matter-reveal.is-ready.is-full .matter-overlay { opacity: 1; }
 .matter-reveal.is-full .matter-overlay { clip-path: none; }
-.matter-reveal.is-ready .matter-glass { display: block; position: absolute; width: 56.889%; left: clamp(20.445%, var(--matter-x, 50%), 63.555%); top: clamp(20.445%, var(--matter-y, 55%), 63.555%); transform: translate(-35.9375%, -35.9375%); pointer-events: none; overflow: visible; }
+.matter-reveal.is-ready .matter-glass { display: block; position: absolute; width: var(--matter-glass-size, 0px); height: auto; left: var(--matter-x, 50%); top: var(--matter-y, 55%); transform: translate(-35.9375%, -35.9375%); opacity: 0; pointer-events: none; overflow: visible; }
+.matter-reveal.is-active .matter-glass { opacity: 1; }
+.matter-reveal.is-full .matter-frame { cursor: default; }
 .matter-glass circle { fill: none; stroke: #050505; stroke-width: 38; }
 .matter-glass path { stroke: #050505; stroke-width: 62; stroke-linecap: round; }
 .matter-reveal.is-full .matter-glass { display: none; }

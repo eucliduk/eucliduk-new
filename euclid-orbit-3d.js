@@ -2,6 +2,7 @@
   "use strict";
 
   const skyIntegration = window.EUCLID_SKY_INTEGRATION || null;
+  const simpleOrbit = document.documentElement.classList.contains('orbit-embed');
   function orbitTimestamp(value) {
     return Date.parse(/Z$/.test(value) ? value : `${value.replace(" ", "T")}:00Z`);
   }
@@ -20,9 +21,9 @@
     if (t > 0) clipped.dates.push(new Date(now).toISOString());
     return clipped;
   }
-  const data = skyIntegration ? orbitThroughNow(window.EUCLID_ORBIT_DATA) : window.EUCLID_ORBIT_DATA;
+  const data = (skyIntegration || simpleOrbit) ? orbitThroughNow(window.EUCLID_ORBIT_DATA) : window.EUCLID_ORBIT_DATA;
   const starCatalogue = window.EUCLID_STAR_CATALOG;
-  const surveyProgressData = window.EUCLID_SURVEY_PROGRESS_DATA;
+  const surveyProgressData = simpleOrbit ? null : window.EUCLID_SURVEY_PROGRESS_DATA;
   const lunarEphemeris = window.EUCLID_LUNAR_EPHEMERIS;
   const THREE = window.THREE;
   const host = document.getElementById("space-view");
@@ -289,6 +290,9 @@
   let cameraTransition = null;
   let playing = false;
   let playbackAccumulator = 0;
+  let playbackDirection = 1;
+  let playbackRate = 1;
+  let playbackTime = null;
   let previousFrameTime = performance.now();
   let statusTimer = 0;
   let lastSceneMinute = -1;
@@ -307,13 +311,8 @@
   const galacticObservationFootprint = makeGalacticObservationFootprint();
   const galacticCentreFeature = makeGalacticCentreFeature();
   const firstMosaicFeature = makeFirstMosaicFeature();
-  starField.add(
-    milkyWay.mesh,
-    surveyProgress.mesh,
-    galacticObservationFootprint.group,
-    galacticCentreFeature.group,
-    firstMosaicFeature.group
-  );
+  starField.add(milkyWay.mesh);
+  if (!simpleOrbit) starField.add(surveyProgress.mesh, galacticObservationFootprint.group, galacticCentreFeature.group, firstMosaicFeature.group);
   scene.add(starField);
   if (skyIntegration) starField.visible = false;
 
@@ -468,6 +467,39 @@
     controlsActive = false;
   });
 
+  for (const [id, direction] of [['orbit-rewind', -1], ['orbit-forward', 1]]) {
+    document.getElementById(id)?.addEventListener('click', () => {
+      if (playing && playbackDirection === direction && playbackRate === 3) {
+        stopPlayback();
+        return;
+      }
+      startSimplePlayback(direction, 3);
+    });
+  }
+
+  function updatePlaybackButtons() {
+    playButton.classList.toggle('playing', playing);
+    playButton.setAttribute('aria-label', playing ? "Pause Euclid's journey" : "Play Euclid's journey");
+    for (const [id, direction] of [['orbit-rewind', -1], ['orbit-forward', 1]]) {
+      document.getElementById(id)?.setAttribute('aria-pressed', String(playing && playbackDirection === direction && playbackRate === 3));
+    }
+  }
+
+  function startSimplePlayback(direction, rate) {
+    playbackDirection = direction;
+    playbackRate = rate;
+    if (playbackTime === null) playbackTime = showingCurrentTime ? trajectoryTimes[lastIndex] : trajectoryTimes[currentIndex];
+    // Normal play starts the journey again at today's endpoint; forward stays there.
+    if (direction === 1 && rate === 1 && playbackTime >= trajectoryTimes[lastIndex]) playbackTime = trajectoryTimes[0];
+    if ((direction < 0 && playbackTime <= trajectoryTimes[0]) || (direction > 0 && playbackTime >= trajectoryTimes[lastIndex])) {
+      stopPlayback();
+      return;
+    }
+    playing = true;
+    showingCurrentTime = false;
+    updatePlaybackButtons();
+  }
+
   slider.addEventListener("input", () => {
     stopPlayback();
     setTrajectoryIndex(Number(slider.value), true);
@@ -519,6 +551,10 @@
       stopPlayback();
       return;
     }
+    if (simpleOrbit) {
+      startSimplePlayback(1, 1);
+      return;
+    }
     if (showingCurrentTime || currentIndex >= lastIndex) {
       setTrajectoryIndex(0, false);
     }
@@ -531,7 +567,7 @@
     if (event.target === infoDialog) infoDialog.close();
   });
 
-  if (gestureWasDismissed()) gestureHint.classList.add("dismissed");
+  if (gestureHint && gestureWasDismissed()) gestureHint.classList.add("dismissed");
   renderer.domElement.addEventListener("pointerdown", dismissGestureHint, { once: true });
   renderer.domElement.addEventListener("wheel", dismissGestureHint, { once: true, passive: true });
   renderer.domElement.addEventListener("pointerdown", beginManoeuvrePointer);
@@ -574,9 +610,9 @@
     loadMoonTexture(),
     skyIntegration ? Promise.resolve(null) : loadMilkyWayTexture(),
     loadSpacecraftModel(),
-    skyIntegration ? Promise.resolve(null) : loadGalacticCentreTexture(),
-    skyIntegration ? Promise.resolve(null) : loadFirstMosaicTexture(),
-    skyIntegration ? Promise.resolve(null) : loadSurveyProgressTexture(),
+    skyIntegration || simpleOrbit ? Promise.resolve(null) : loadGalacticCentreTexture(),
+    skyIntegration || simpleOrbit ? Promise.resolve(null) : loadFirstMosaicTexture(),
+    skyIntegration || simpleOrbit ? Promise.resolve(null) : loadSurveyProgressTexture(),
     loadSunTexture()
   ]).then((results) => {
     const modelResult = results[3];
@@ -3648,7 +3684,7 @@
     );
   }
 
-  function setTrajectoryNow(announce, suppliedDate) {
+  function setTrajectoryNow(announce, suppliedDate, selected = false) {
     const date = suppliedDate || new Date();
     const state = trajectoryStateAt(date.getTime());
     const delta = state.position.clone().sub(currentCraftPosition);
@@ -3662,7 +3698,8 @@
     labelPosition.euclid
       .copy(state.position)
       .add(new THREE.Vector3(0, 0.064, 0));
-    showingCurrentTime = true;
+    showingCurrentTime = !selected;
+    if (simpleOrbit) playbackTime = date.getTime();
 
     if (activeView === "euclid" && !cameraTransition) {
       camera.position.add(delta);
@@ -3701,6 +3738,7 @@
     const nextPosition = orbitPoints[bounded];
     const delta = nextPosition.clone().sub(currentCraftPosition);
     currentIndex = bounded;
+    if (simpleOrbit) playbackTime = trajectoryTimes[bounded];
     currentCraftPosition.copy(nextPosition);
     spacecraftAnchor.position.copy(nextPosition);
     updateSpacecraftAttitude(nextPosition);
@@ -3874,12 +3912,21 @@
   function stopPlayback() {
     playing = false;
     playbackAccumulator = 0;
-    playButton.classList.remove("playing");
-    playButton.setAttribute("aria-label", "Play Euclid's journey");
+    updatePlaybackButtons();
   }
 
   function updatePlayback(deltaMilliseconds) {
     if (!playing) return;
+    if (simpleOrbit) {
+      const first = trajectoryTimes[0], last = Math.min(trajectoryTimes[lastIndex], Date.now());
+      const next = Math.max(first, Math.min(last, playbackTime + deltaMilliseconds * (86400000 / 34) * playbackDirection * playbackRate));
+      setTrajectoryNow(false, new Date(next), true);
+      if (next <= first || next >= last) {
+        stopPlayback();
+        announcePosition(currentIndex);
+      }
+      return;
+    }
     playbackAccumulator += deltaMilliseconds;
     const millisecondsPerPoint = 34;
     if (playbackAccumulator < millisecondsPerPoint) return;

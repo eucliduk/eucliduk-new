@@ -1,0 +1,66 @@
+.orbit-embed.orbit-document, .orbit-embed.orbit-document body { height: 100%; min-height: 0; overflow: visible; background: var(--space); }
+.orbit-embed body { font-family: "Space Grotesk", system-ui, sans-serif; }
+.orbit-embed #main-content, .orbit-embed .orbit-app, .orbit-embed.orbit-document .space-view { height: 100%; min-height: 0; }
+.orbit-embed .survey-progress-toggle { top: 1rem; left: 1rem; right: auto; max-width: calc(100% - 5rem); }
+.orbit-embed .survey-progress-toggle span { min-width: 0; }
+.orbit-embed .survey-progress-toggle small { white-space: normal; overflow-wrap: anywhere; }
+.orbit-embed :is(.date-readout, .date-time-row, .date-time) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.orbit-embed .timeline-track, .orbit-embed .date-time-row { display: none; }
+.orbit-embed .timeline-control {
+  left: auto;
+  width: 23rem;
+  max-width: calc(100% - 1.5rem);
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: .5rem 1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #fffaf0;
+  --ink: #fffaf0;
+  --muted: #fffaf0;
+  --control-hover: rgb(255 255 255 / .16);
+}
+.orbit-embed .orbit-playback-buttons { display: flex; align-items: center; gap: .125rem; }
+.orbit-embed :is(.play-button, .orbit-step-button) {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: .35rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.orbit-embed :is(.play-button, .orbit-step-button):is(:hover, :focus-visible) { background: var(--control-hover); }
+.orbit-embed .orbit-step-button svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
+.orbit-embed .date-readout { justify-content: center; align-items: flex-end; min-height: 3em; }
+.orbit-embed .date-day { font-variant-numeric: tabular-nums; }
+.orbit-embed .orbit-step-button[aria-pressed="true"] { background: var(--control-hover); }
+@media (max-width: 28rem) {
+  .orbit-embed .timeline-control { width: 13rem; grid-template-columns: minmax(0, 1fr); }
+  .orbit-embed .orbit-playback-buttons { justify-content: flex-end; }
+}
+@media (forced-colors: active) {
+  .orbit-embed .timeline-control { color: CanvasText; --ink: CanvasText; --muted: CanvasText; --track: GrayText; --control-hover: Canvas; }
+}
+.orbit-embed .noscript-message { position: absolute; inset: 1rem 1rem auto; z-index: 80; margin: 0; padding: 1rem; color: var(--ink); background: var(--surface); }
+.orbit-embed:not(.orbit-embed-ready) :is(.timeline-control, .survey-progress-toggle, .gesture-hint, .scale-note) { display: none; }
+.orbit-embed.orbit-embed-ready .loading-screen:not([hidden]) { display: flex; }
+.orbit-embed #orbit-fullscreen { position: absolute; top: 1rem; right: 1rem; z-index: 30; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 1px solid transparent; border-radius: .35rem; background: transparent; color: #f2ead9; }
+.orbit-embed #orbit-fullscreen[hidden] { display: none; }
+.orbit-embed #orbit-fullscreen svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.orbit-embed #orbit-fullscreen:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.orbit-embed #orbit-fullscreen-status:not(:empty) { position: absolute; top: 4rem; right: 1rem; z-index: 30; max-width: min(26rem, calc(100% - 2rem)); padding: .75rem; background: var(--surface); color: var(--ink); overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  .orbit-embed #orbit-fullscreen { background: Canvas; color: ButtonText; border-color: ButtonText; }
+  .orbit-embed #orbit-fullscreen:focus-visible { outline-color: Highlight; }
+}

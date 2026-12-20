@@ -1,0 +1,53 @@
+name: Publish member content
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+  schedule:
+    - cron: '17,47 * * * *'
+
+concurrency:
+  group: wordpress-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # The public source is configured in cms/wordpress.json. The repository
+    # variable is an optional override; no WordPress credentials are needed.
+    runs-on: ubuntu-latest
+    env:
+      WORDPRESS_SITE: ${{ vars.WORDPRESS_SITE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:cms
+      - run: npm run build:cms
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check:cms
+      - run: npm run check:cms -- --published
+      - run: node scripts/stage_site.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .build/publish
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish website
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -9,3 +9,21 @@ Retrieved 11 November 2026 and stored locally to avoid third-party image request
 
 - `iflscience.svg`: IFLScience wordmark from `https://commons.wikimedia.org/wiki/File:IFL_Science.svg`, sourced there from IFLScience and marked PD-textlogo. Preserved unchanged.
 - `the-observer.svg`: official inline masthead from `https://observer.co.uk/news/science-technology/article/the-science-of-serendipity`. The page’s `--text_primary` colour is resolved to black for standalone display; path geometry is unchanged.
+
+## Added 8 December 2026
+
+- `the-telegraph.svg`: official wordmark from
+  `https://commons.wikimedia.org/wiki/File:The_Telegraph_logo.svg`,
+  marked public domain (PD-textlogo). Preserved unchanged.
+- `daily-mail.svg`: official masthead linked by the article,
+  `https://scripts.dailymail.com/static/mol-fe/static/mol-fe-xpmodule-navigation/2.17.1/dailyMailLogo-0ebaf5a478e189e5.svg`.
+  Preserved unchanged.
+
+The new Guardian article reuses the existing local Guardian masthead.
+Only these three articles were added; all nine earlier articles remain.
+The Guardian and Daily Mail publication dates were checked against their
+structured article metadata (both 12 November 2026). The Daily Mail's
+13 November update date is not used as its publication date. The Telegraph
+headline/date/link were verified through Google News; its original page
+returns HTTP 402 and was not read beyond the paywall. No full article text
+is reproduced.

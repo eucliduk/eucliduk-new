@@ -17,7 +17,7 @@ const previewBase = process.env.EUCLID_SITE_BASE_URL || previewServer.baseURL;
 const pageUrl = file => previewBase ? new URL(file, previewBase).href : pathToFileURL(resolve(directory, file)).href;
 const output = resolve(process.env.EUCLID_SITE_OUTPUT || resolve(directory, ".build/accessibility"));
 await mkdir(output, { recursive: true });
-const pages = ["index.html", "science.html", "story.html", "dark-matter.html", "dark-energy.html", "orbit.html", "technology.html", "telescope.html", "big-data.html", "humans.html", "resources.html", "events.html", "press.html", "media.html", "dr1-foundation.html", "q1-release.html", "royal-society-exhibition.html", "faqs.html", "scientists.html", "membership.html"].filter(name => !process.env.EUCLID_SITE_PAGE || name === process.env.EUCLID_SITE_PAGE);
+const pages = ["index.html", "science.html", "story.html", "dark-matter.html", "dark-energy.html", "orbit.html", "technology.html", "telescope.html", "big-data.html", "humans.html", "resources.html", "events.html", "press.html", "media.html", "dr1-foundation.html", "q1-release.html", "royal-society-exhibition.html", "faqs.html", "scientists.html", "membership.html", "cookies.html"].filter(name => !process.env.EUCLID_SITE_PAGE || name === process.env.EUCLID_SITE_PAGE);
 const browser = await playwright[browserEngine].launch({ headless: true, ...(process.env.EUCLID_BROWSER_PATH && browserEngine === "chromium" ? { executablePath: process.env.EUCLID_BROWSER_PATH } : {}) });
 const browserVersion = browser.version();
 const reports = [];
@@ -76,6 +76,11 @@ async function checkReflow(page, description) {
 }
 
 async function scan(page, file, theme, contrast) {
+  const lowercaseAnton = await page.locator("h1,h2,h3,h4,h5,h6,.search-results a,.portrait-name,.brand__text,.distance-marker").evaluateAll(elements => elements.filter(element => {
+    const style = getComputedStyle(element);
+    return element.checkVisibility() && /^(?:["']?Anton["']?)(?:,|$)/.test(style.fontFamily) && style.textTransform !== "uppercase";
+  }).map(element => element.textContent.trim()));
+  assert.deepEqual(lowercaseAnton, [], "Every Anton heading is uppercase");
   await page.evaluate(axe);
   const result = await page.evaluate(() => window.axe.run({ runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } }));
   reports.push({ file, theme, contrast, violations: result.violations, incomplete: result.incomplete });
@@ -131,6 +136,8 @@ async function checkCarousel(page, file, theme, contrast) {
     await markers.nth(index).focus();
     await page.keyboard.press("Enter");
     assert.equal(await active.count(), 1);
+    assert.equal(await hero.locator(".hero-caption:visible").count(), 1, "Only the active image credit is visible");
+    assert.equal(await hero.locator(".hero-caption:not([hidden])").getAttribute("data-hero-caption"), String(index), "The footer credit follows the active slide");
     if (href) {
       const headingLeft = await active.locator(".hero-title").evaluate(element => element.getBoundingClientRect().left);
       const logoLeft = await page.locator(".brand").evaluate(element => element.getBoundingClientRect().left);
@@ -182,6 +189,11 @@ async function checkCarousel(page, file, theme, contrast) {
 async function checkImageCardCarousel(page) {
   const carousel = page.locator("[data-image-card-carousel]");
   const track = carousel.locator(".image-card-track");
+  assert.ok(await carousel.evaluate(element => {
+    const track = element.querySelector(".image-card-track");
+    const controls = element.querySelector(".image-card-controls");
+    return Boolean(track.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING) && controls.getBoundingClientRect().top >= track.getBoundingClientRect().bottom;
+  }), "Image navigation follows and sits below the cards");
   assert.ok(await track.evaluate(element => {
     const bounds = element.getBoundingClientRect();
     return Math.abs(bounds.left) < 1 && Math.abs(bounds.right - document.documentElement.clientWidth) < 1;
@@ -195,12 +207,14 @@ async function checkImageCardCarousel(page) {
   assert.equal(await track.getAttribute("tabindex"), "0", "The gallery remains keyboard scrollable without image links");
   assert.deepEqual(await track.locator("img").evaluateAll(images => images.map(image => image.getAttribute("src"))), imageReleases.map(image => image.thumbnail), "Every release in the catalogue appears once");
   assert.equal(await carousel.locator(".image-card-credits").count(), 0, "The credits disclosure has been removed");
+  assert.equal(await page.locator('a[href="euclid-image-gallery.html"]').count(), 0, "The retired gallery has no homepage link");
+  assert.ok(!(await page.locator("#site-search-index").textContent()).includes('"href":"euclid-image-gallery.html"'), "The retired gallery is absent from site search");
   assert.equal(await carousel.locator(".image-card-introduction").innerText(), "Explore a gallery of our favourite images from the Euclid mission so far.");
   assert.equal(await carousel.locator("[data-image-scroll-toggle], [data-image-scroll-option]").count(), 0, "No pause/resume control is displayed");
   assert.equal(await track.evaluate(element => getComputedStyle(element).overflowX), "auto", "Hiding the scrollbar retains native scrolling");
   assert.equal(await track.evaluate(element => getComputedStyle(element).scrollbarWidth), "none", "The visual scrollbar is hidden");
   assert.equal(await track.locator("figcaption p").count(), 0, "Image cards show object names without secondary captions");
-  assert.equal(await page.locator("#stories-title").textContent(), "Latest news");
+  assert.equal(await page.locator("#stories-title").textContent(), "Latest stories from across the universe");
   assert.equal(await page.locator(".cosmic-banner").count(), 0, "The former dark-matter banner has been replaced");
   const next = carousel.getByRole("button", { name: "Next images", exact: true });
   const previous = carousel.getByRole("button", { name: "Previous images", exact: true });
@@ -221,6 +235,11 @@ async function checkImageCardCarousel(page) {
 async function checkNewsCardCarousel(page) {
   const carousel = page.locator("[data-news-card-carousel]");
   const track = carousel.locator(".news-card-track");
+  assert.ok(await carousel.evaluate(element => {
+    const track = element.querySelector(".news-card-track");
+    const controls = element.querySelector(".news-card-navigation");
+    return Boolean(track.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING) && (!element.querySelector(".news-card-controls").hidden ? controls.getBoundingClientRect().top >= track.getBoundingClientRect().bottom : true);
+  }), "News navigation follows and sits below the cards when needed");
   assert.ok(await track.evaluate(element => {
     const bounds = element.getBoundingClientRect();
     return Math.abs(bounds.left) < 1 && Math.abs(bounds.right - document.documentElement.clientWidth) < 1;
@@ -387,51 +406,175 @@ async function checkResourceFilters(page) {
   assert.equal(await items.locator(".resource-tags").count(), 8, "Every resource has visible audience tags");
 }
 
+async function checkSharedFont() {
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    for (const file of ["index.html", "science.html"]) {
+      await page.goto(pageUrl(file), { waitUntil: "domcontentloaded" });
+      const preload = page.locator('link[rel="preload"][as="font"]');
+      assert.equal(await preload.count(), 1, `${file}: Anton is requested early`);
+      assert.equal(await preload.getAttribute("type"), "font/woff2");
+      await page.evaluate(() => document.fonts.load('1rem "Anton"'));
+      const anton = await page.evaluate(() => [...document.fonts].filter(font => font.family.replaceAll('"', '') === "Anton").map(font => ({ display: font.display, status: font.status })));
+      assert.ok(anton.length && anton.every(font => font.display === "block" && font.status === "loaded"), `${file}: Anton loads without an initial fallback-font flash`);
+    }
+  } finally { await context.close(); }
+}
+
+async function checkMenuBreakpoints() {
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    await page.goto(pageUrl("index.html"));
+    for (const width of [1440, 1201, 1200, 1100, 934, 768, 721, 720, 390, 320]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.waitForFunction(expected => document.querySelector(".audience-tabs").parentElement.classList.contains(expected), width <= 1200 ? "menu" : "utility-bar");
+      assert.equal(await page.locator(".audience-tabs").count(), 1, "Audience navigation is never duplicated");
+      if (width > 1200) {
+        const bar = await page.locator(".utility-bar").boundingBox();
+        const tabs = await page.locator(".utility-bar .audience-tabs").boundingBox();
+        assert.ok(tabs.y < bar.y + 10, "Desktop tabs stay in the top utility row");
+        continue;
+      }
+      assert.equal(await page.locator(".utility-bar .audience-tabs").count(), 0, "Audience buttons move with the mobile-menu breakpoint");
+      await page.locator(".menu > summary").click();
+      const menuSizes = await page.locator('.mobile-navigation-dialog .primary-nav').locator(':scope > a, :scope > .nav-group > a, :scope > .nav-group > button, .mobile-science-menu > summary').evaluateAll(elements => elements.filter(element => element.checkVisibility()).map(element => getComputedStyle(element).fontSize));
+      assert.ok(menuSizes.length >= 5);
+      assert.equal(new Set(menuSizes).size, 1, `Every primary-menu item, including The Tech, shares its text size at ${width}px`);
+      const bounds = await page.locator(".mobile-navigation-dialog .audience-tabs").boundingBox();
+      assert.ok(Math.abs(bounds.y + bounds.height - 980) < 2, "Audience buttons sit at the bottom of the overlay");
+      await page.keyboard.press("Escape");
+    }
+  } finally { await context.close(); }
+}
+
+async function checkOverlayMotion() {
+  const context = await browser.newContext({ reducedMotion: "no-preference" });
+  try {
+    const page = await context.newPage();
+    await page.goto(pageUrl("index.html"));
+    for (const mode of ["search", "menu"]) {
+      await page.setViewportSize({ width: mode === "menu" ? 390 : 1440, height: 844 });
+      await page.emulateMedia({ reducedMotion: "no-preference", forcedColors: "none" });
+      const trigger = mode === "menu" ? page.locator(".menu > summary") : page.getByRole("button", { name: "Search", exact: true });
+      const dialog = page.locator(mode === "menu" ? ".mobile-navigation-dialog" : ".site-search-dialog");
+      const animatedLayer = mode === "menu" ? dialog.locator(".mobile-navigation-content") : dialog;
+      const sampleTransition = () => animatedLayer.evaluate(element => {
+        const transitions = element.getAnimations();
+        if (transitions.length !== 2) return null;
+        transitions.forEach(animation => { animation.pause(); animation.currentTime = 0; });
+        const sample = () => ({ opacity: Number(getComputedStyle(element).opacity), scale: new DOMMatrix(getComputedStyle(element).transform).a });
+        const modal = element.closest('dialog');
+        const horizontalOverflow = () => modal.scrollWidth - modal.clientWidth;
+        const start = sample();
+        const openingOverflow = horizontalOverflow();
+        transitions.forEach(animation => { animation.currentTime = 200; });
+        const middle = sample();
+        const middleOverflow = horizontalOverflow();
+        const timing = transitions.map(animation => animation.effect.getTiming());
+        transitions.forEach(animation => animation.finish());
+        return { start, middle, end: sample(), timing, horizontalOverflow: Math.max(openingOverflow, middleOverflow, horizontalOverflow()) };
+      });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        await trigger.click();
+        const opening = await sampleTransition();
+        assert.ok(opening, "Each overlay fades and scales on opening");
+        opening.timing.forEach(timing => { assert.equal(timing.duration, 400); assert.equal(timing.easing, "ease"); });
+        assert.deepEqual(opening.start, { opacity: 0, scale: .98 });
+        assert.ok(opening.middle.opacity > 0 && opening.middle.opacity < 1);
+        assert.ok(opening.middle.scale > .98 && opening.middle.scale < 1);
+        assert.deepEqual(opening.end, { opacity: 1, scale: 1 });
+        assert.ok(opening.horizontalOverflow <= 1, 'Opening animation does not create horizontal scrolling');
+        assert.deepEqual(await dialog.boundingBox(), { x: 0, y: 0, width: mode === "menu" ? 390 : 1440, height: 844 }, "Both overlays fill the viewport");
+        if (mode === "menu") assert.ok(await page.locator(".mobile-navigation-close").evaluate(element => element === document.activeElement), "Menu initially focuses its close button");
+        await page.keyboard.press("Escape");
+        assert.ok(await dialog.evaluate(element => element.open), "The overlay stays modal during the closing transition");
+        if (mode === "menu") assert.equal(await dialog.locator(".mobile-navigation-brand").evaluate(element => getComputedStyle(element).color), await page.locator(".app-header .brand").evaluate(element => getComputedStyle(element).color), "The logo returns to the masthead colour as soon as closing starts");
+        const closing = await sampleTransition();
+        assert.ok(closing, "Each overlay fades and scales on closing");
+        closing.timing.forEach(timing => { assert.equal(timing.duration, 400); assert.equal(timing.easing, "ease"); });
+        assert.deepEqual(closing.start, { opacity: 1, scale: 1 });
+        assert.deepEqual(closing.end, { opacity: 0, scale: .98 });
+        await dialog.waitFor({ state: "hidden" });
+        assert.ok(await trigger.evaluate(element => element === document.activeElement));
+      }
+      for (const preferences of [{ reducedMotion: "reduce" }, { reducedMotion: "no-preference", forcedColors: "active" }]) {
+        await page.emulateMedia(preferences);
+        await trigger.click();
+        assert.equal(await animatedLayer.evaluate(element => element.getAnimations().length), 0, "Reduced motion and forced colours open overlays instantly");
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+      }
+    }
+  } finally { await context.close(); }
+}
+
 async function checkSearch(page, file, theme, contrast) {
   const navigationKey = browserEngine === "webkit" ? "Alt+Tab" : "Tab";
   const trigger = page.getByRole("button", { name: "Search", exact: true }).first();
   const form = page.getByRole("search", { name: "Search Euclid UK", exact: true });
   const results = page.getByRole("region", { name: "Search results", exact: true });
+  await trigger.hover();
+  assert.equal(await trigger.evaluate(element => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0)", "Search icon stays transparent on hover");
+  assert.equal(await trigger.locator(".control-panel").count(), 1, "Search retains its decorative spacecraft background");
+  assert.equal(await trigger.evaluate(element => getComputedStyle(element).outlineStyle), "none", "Pointer hover adds no rectangular outline");
   await trigger.focus();
   await page.keyboard.press("Enter");
   assert.ok(await form.isVisible());
-  assert.equal(await page.locator("dialog[open]").count(), 0, "Search is inline, not a modal");
-  assert.equal(await trigger.getAttribute("aria-expanded"), "true");
-  assert.equal(await trigger.locator(".control-panel").count(), 1, "Search uses the appropriate spacecraft decoration");
-  if (contrast === "standard" && theme === "light") await page.screenshot({ path: resolve(output, "search-inline.png") });
+  const dialog = page.getByRole("dialog", { name: "SEARCH THE UNIVERSE", exact: true });
+  assert.equal(await dialog.locator("h2").evaluate(element => getComputedStyle(element).textAlign), "center", "The search heading is centred");
+  const close = dialog.getByRole("button", { name: "Close search", exact: true });
+  assert.equal(await page.locator(".site-search-help").count(), 0, "The search help line is removed");
+  await close.hover();
+  assert.deepEqual(await close.evaluate(element => ({ border: getComputedStyle(element).borderTopWidth, background: getComputedStyle(element).backgroundColor, shadow: getComputedStyle(element).boxShadow })), { border: "0px", background: "rgba(0, 0, 0, 0)", shadow: "none" }, "Close search has no hover box");
   const input = form.getByRole("searchbox", { name: "Search Euclid UK" });
-  {
-    const fieldBounds = await form.boundingBox();
-    const buttonBounds = await trigger.boundingBox();
-    assert.ok(fieldBounds.x < buttonBounds.x && fieldBounds.x + fieldBounds.width < buttonBounds.x, "Search overlays the menu area with space before the separate trigger");
-    assert.equal(await form.evaluate(element => getComputedStyle(element).backgroundColor), theme === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)", "Search background follows the light/dark theme");
-    if (theme === "dark") assert.equal(await input.evaluate(element => getComputedStyle(element).color), "rgb(255, 255, 255)", "Dark search text is white");
-    assert.ok(Math.abs(fieldBounds.height - buttonBounds.height) < 1, "Search field and trigger have matching heights");
-    const searchColours = await trigger.evaluate(element => ({ accent: getComputedStyle(element.querySelector(".control-panel-fold")).backgroundColor, border: getComputedStyle(document.querySelector(".site-search-form")).borderTopColor }));
-    const focusAppearance = await form.evaluate(element => ({ outline: getComputedStyle(element).outlineStyle, border: getComputedStyle(element).borderTopColor, shadow: getComputedStyle(element).boxShadow, focus: getComputedStyle(element).getPropertyValue("--search-focus").trim() }));
-    assert.equal(focusAppearance.outline, "none", "Search has no second outline outside its border");
-    assert.equal(focusAppearance.border, searchColours.accent, "Focused search border matches the icon accent");
-    assert.match(focusAppearance.shadow, /inset/, "Keyboard focus thickens the existing search border inward");
-    await form.getByRole("button", { name: "Close search" }).focus();
-    assert.equal(await form.evaluate(element => getComputedStyle(element).borderTopColor), searchColours.accent, "Unfocused search border matches the trigger accent");
-    await input.focus();
-    assert.ok(await page.locator(".header-tools > .menu, .header-tools > .desktop-navigation").evaluateAll(elements => elements.every(element => element.inert)), "Covered navigation cannot receive keyboard focus");
+  const submit = form.getByRole("button", { name: "Search Euclid UK", exact: true });
+  await submit.hover();
+  const submitStyle = await submit.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, border: getComputedStyle(element).borderTopColor }));
+  assert.deepEqual(submitStyle, { background: "rgba(0, 0, 0, 0)", border: "rgba(0, 0, 0, 0)" }, "Search submit has no hover box");
+  assert.equal(await page.locator("dialog[open]").count(), 1, "Only the search modal is open");
+  assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+  assert.equal(await trigger.getAttribute("aria-haspopup"), "dialog");
+  if (contrast === "standard") {
+    assert.equal(await dialog.evaluate(element => getComputedStyle(element).backgroundColor), theme === "light" ? "rgba(242, 242, 242, 0.95)" : "rgba(14, 10, 24, 0.95)", "Search uses the theme colour at 95% opacity");
+    assert.equal(await dialog.evaluate(element => getComputedStyle(element).color), theme === "light" ? "rgb(41, 55, 64)" : "rgb(242, 234, 217)", "Overlay text follows the requested theme colour");
+    assert.equal(await form.evaluate(element => getComputedStyle(element).backgroundColor), await dialog.locator("h2").evaluate(element => getComputedStyle(element).color), "Search bar matches the heading colour");
+    assert.equal(await input.evaluate(element => getComputedStyle(element).color), theme === "light" ? "rgb(242, 242, 242)" : "rgb(14, 10, 24)", "Search text contrasts with its bar");
+    assert.equal(await dialog.evaluate(element => getComputedStyle(element, "::backdrop").backgroundColor), "rgba(0, 0, 0, 0)", "The backdrop does not compound the overlay opacity");
   }
+  const bounds = await dialog.boundingBox();
+  const viewport = page.viewportSize();
+  assert.deepEqual(bounds, { x: 0, y: 0, width: viewport.width, height: viewport.height }, "Search covers the viewport");
+  await trigger.evaluate(element => element.focus());
+  assert.ok(await input.evaluate(element => element === document.activeElement), "Background is inert while searching");
+  await input.press("Shift+Tab");
+  assert.ok(await close.evaluate(element => element === document.activeElement));
+  await close.press("Shift+Tab");
+  assert.ok(await dialog.locator("button").last().evaluate(element => element === document.activeElement), "Backward focus wraps within the modal");
+  await input.focus();
+  if (contrast === "standard" && theme === "light") await page.screenshot({ path: resolve(output, "search-overlay.png") });
   assert.ok(await input.evaluate(element => element === document.activeElement));
   await input.fill("dark matter");
-  await input.press("Enter");
-  assert.ok(await results.getByRole("link", { name: "Dark Matter", exact: false }).count() > 0);
+  await results.getByRole("link", { name: "Dark Matter", exact: false }).first().waitFor();
+  assert.ok(await results.getByRole("link", { name: "Dark Matter", exact: false }).count() > 0, "Results update as the query is typed without submission");
+  assert.match(await results.locator("a").first().evaluate(element => getComputedStyle(element).fontFamily), /^Anton(?:,|$)/, "Search result headings use Anton");
+  const barBounds = await form.boundingBox();
+  const resultBounds = await results.boundingBox();
+  assert.ok(resultBounds.y >= barBounds.y + barBounds.height, "Live results appear below the search bar");
   assert.ok((await results.locator(".search-status").innerText()).includes("results"));
   await scan(page, file, theme, `${contrast}-search`);
   await input.focus();
   await page.keyboard.press(navigationKey);
-  assert.ok(await form.getByRole("button", { name: "Close search" }).evaluate(element => element === document.activeElement));
-  await page.keyboard.press(navigationKey);
-  assert.ok(await trigger.evaluate(element => element === document.activeElement));
+  assert.ok(await form.getByRole("button", { name: "Search Euclid UK" }).evaluate(element => element === document.activeElement));
   await page.keyboard.press(navigationKey);
   assert.ok(await results.locator("a").first().evaluate(element => element === document.activeElement), "Results can be reached by keyboard");
+  await results.locator("a").last().focus();
+  await page.keyboard.press(navigationKey);
+  assert.ok(await close.evaluate(element => element === document.activeElement), "Forward focus wraps inside the modal");
   await input.fill("zzzznoresult");
-  await input.press("Enter");
+  await page.waitForFunction(() => document.querySelector(".search-status").textContent.startsWith("No results"));
   assert.match(await results.locator(".search-status").innerText(), /^No results/);
   assert.equal(await results.getByRole("link").count(), 0);
   await input.fill("orbit");
@@ -439,16 +582,40 @@ async function checkSearch(page, file, theme, contrast) {
   assert.ok(await results.locator("a[href='orbit.html']").count() > 0);
   if (contrast === "standard" && theme === "light") await page.screenshot({ path: resolve(output, "search-results.png") });
   await page.keyboard.press("Escape");
-  assert.ok(await form.isHidden());
+  assert.ok(await dialog.isHidden());
   assert.equal(await trigger.getAttribute("aria-expanded"), "false");
   assert.ok(await trigger.evaluate(element => element === document.activeElement));
+  const focusStyle = await trigger.evaluate(element => ({ outline: getComputedStyle(element).outlineStyle, underline: getComputedStyle(element, "::after").height }));
+  assert.deepEqual(focusStyle, { outline: "none", underline: "3px" }, "Search keyboard focus uses an underline instead of a rectangle");
   await trigger.press("Enter");
   assert.equal(await input.inputValue(), "orbit", "The search query is preserved when reopening");
-  await form.getByRole("button", { name: "Close search", exact: true }).click();
+  await close.click();
+  await trigger.click();
+  await input.fill("");
+  await page.waitForFunction(() => document.querySelector(".search-suggestions").hidden);
+  assert.equal(await results.getByRole("link").count(), 0, "Clearing the query removes old results");
+  await page.keyboard.press("Escape");
   assert.ok(await trigger.evaluate(element => element === document.activeElement));
 }
 
 try {
+  await checkSharedFont();
+  await checkMenuBreakpoints();
+  await checkOverlayMotion();
+  if (!process.env.EUCLID_SITE_PAGE || process.env.EUCLID_SITE_PAGE === 'privacy') {
+    const { checkPrivacy } = await import('./check_privacy.mjs');
+    const result = await checkPrivacy({ browser, base: previewBase, axe, output: resolve(output, 'privacy') });
+    reports.push(...result.reports);
+    standardContrastWarnings.push(...result.standardContrastWarnings);
+    console.log('Checked privacy choices: blocked-by-default media, consent, rejection, revocation, keyboard dialogs, expiry, storage failures and no-script fallback.');
+  }
+  if (!process.env.EUCLID_SITE_PAGE || process.env.EUCLID_SITE_PAGE === 'cms') {
+    const { checkCMS } = await import('./check_cms.mjs');
+    const result = await checkCMS({ browser, axe, output: resolve(output, 'cms') });
+    reports.push(...result.reports);
+    standardContrastWarnings.push(...result.standardContrastWarnings);
+    console.log('Checked member content: published-only import, shared templates, keyboard filters, reflow, themes and JavaScript-disabled content.');
+  }
   if (!process.env.EUCLID_SITE_PAGE || process.env.EUCLID_SITE_PAGE === "humans.html") {
     const { checkPeopleGalaxy } = await import("./check_people_galaxy.mjs");
     reports.push(...await checkPeopleGalaxy({ browser, base: previewBase, axe, output: resolve(output, "people-galaxy") }));
@@ -547,7 +714,10 @@ try {
         const introCopy = await page.locator('.science-introduction-copy').boundingBox();
         const introVideos = await page.locator('.science-video-cards').boundingBox();
         assert.ok(introVideos.x >= introCopy.x + introCopy.width, "Videos sit to the right of the introduction on desktop");
-        assert.equal(await page.locator('.science-video-cards iframe').first().evaluate(e=>getComputedStyle(e).borderTopLeftRadius), "12px", "Video cards have rounded corners");
+        assert.ok(await page.locator('.science-video-cards iframe').first().evaluate(element => {
+          const radius = getComputedStyle(element).borderTopLeftRadius;
+          return parseFloat(radius) > 0 && radius === getComputedStyle(element.closest('.mission-video')).borderTopLeftRadius;
+        }), "Video frames follow their rounded card corners");
         assert.deepEqual(await page.locator('.science-video-cards figcaption a').allTextContents(), ['WHAT IS DARK MATTER?', 'WHAT IS DARK ENERGY?']);
         for (const caption of await page.locator('.science-video-cards figcaption a').all()) {
           assert.equal(await caption.evaluate(e=>getComputedStyle(e).textDecorationLine), 'none');
@@ -621,7 +791,7 @@ try {
         assert.equal(await heroLogo.getAttribute("aria-label"), "Euclid consortium UK");
         assert.equal(await heroLogo.locator("path").getAttribute("d"), logoPath, "Header uses the sharp original vector geometry");
         const headingColour = await page.locator(".hero").evaluate(element => getComputedStyle(element).color);
-        assert.equal(await heroLogo.locator("path").evaluate(element => getComputedStyle(element).fill), headingColour);
+        assert.equal(await heroLogo.locator("path").evaluate(element => getComputedStyle(element).fill), headingColour, "Homepage masthead retains its cream logo");
         assert.equal(await page.locator(".app-header").evaluate(element => getComputedStyle(element).color), headingColour);
         assert.equal(await page.locator(".app-header").evaluate(element => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0)");
         assert.ok(await page.locator(".app-header").evaluate(element => {
@@ -637,7 +807,7 @@ try {
       if (file === "press.html") {
         assert.deepEqual(await page.locator(".news-feature h2 a").evaluateAll(links => links.map(link => link.getAttribute("href"))), ["dr1-foundation.html", "royal-society-exhibition.html", "q1-release.html"], "News items appear newest first");
         assert.equal(await page.locator("section[aria-label='News items'] > .news-feature").count(), 3, "All stories share the same news-section layout");
-        assert.equal(await page.locator(".news-feature").getByRole("link", { name: "Read more", exact: true }).count(), 3);
+        assert.equal(await page.locator(".news-feature").getByRole("link", { name: "Find out more", exact: true }).count(), 3);
         assert.equal(await page.getByRole("link", { name: "Read the press release", exact: true }).count(), 0);
         assert.equal(await page.locator(".press-contacts").count(), 0, "Press contacts belong on For Media only");
         assert.equal(await page.getByRole("heading", { name: "Press releases", exact: true }).count(), 0);
@@ -646,13 +816,13 @@ try {
         assert.ok(await page.locator(".news-feature h2 a").evaluateAll(elements => elements.every(element => getComputedStyle(element).textDecorationLine === "none")));
         assert.equal(await page.getByRole("heading", { name: "In the media", exact: true }).count(), 1);
         const coverageDates = await page.locator(".media-coverage time").evaluateAll(elements => elements.map(element => element.dateTime));
-        assert.equal(coverageDates.length, 9);
-        assert.equal(await page.locator(".media-card").count(), 9, "Every media article uses a card");
+        assert.equal(coverageDates.length, 12);
+        assert.equal(await page.locator(".media-card").count(), 12, "Every media article uses a card");
         await page.locator(".media-card-logo img").evaluateAll(images => { images.forEach(image => { image.loading = "eager"; }); });
         await page.locator(".media-card-logo img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
-        assert.ok(await page.locator(".media-card-logo img").evaluateAll(images => images.length === 9 && images.every(image => image.naturalWidth > 0 && image.alt === "")), "Publisher logos load and visible publisher names identify them");
+        assert.ok(await page.locator(".media-card-logo img").evaluateAll(images => images.length === 12 && images.every(image => image.naturalWidth > 0 && image.alt === "")), "Publisher logos load and visible publisher names identify them");
         assert.deepEqual(coverageDates, [...coverageDates].sort().reverse(), "Media coverage is newest first");
-        assert.equal(await page.locator(".media-coverage .media-card-link[href^='https://']").count(), 9);
+        assert.equal(await page.locator(".media-coverage .media-card-link[href^='https://']").count(), 12);
         assert.equal(await page.getByRole("heading", { name: "Mission updates and images", exact: true }).count(), 0);
       }
       if (file === "events.html") {
@@ -870,11 +1040,7 @@ try {
       assert.equal(await page.locator(".pill-link:not(:has(.control-panel))").count(), 0, `${file}: spacecraft panel decoration on call-to-action buttons`);
       assert.equal(await themeToggle.locator(".control-panel").count(), 0, "Theme switch has no decorative background");
       assert.equal(await themeToggle.evaluate(element => getComputedStyle(element).color), "rgb(255, 255, 255)", "Theme icon is white on the black utility bar");
-      if (file === "index.html") assert.ok(await page.locator(".welcome-actions .pill-link").first().evaluate(element => {
-        const label = element.querySelector(".panel-label").getBoundingClientRect();
-        const arrow = element.querySelector(".arrow").getBoundingClientRect();
-        return Math.abs(label.top + label.height / 2 - arrow.top - arrow.height / 2) < 2;
-      }), "Desktop button label and arrow share one row");
+      assert.ok(await page.locator(".pill-link:is(.coral, .blue)").evaluateAll(buttons => buttons.every(button => button.querySelectorAll('.arrow svg path[d="M4 12h16m-7-7 7 7-7 7"]').length === 1)), "Wide coloured buttons each use one horizontal right arrow");
       if (file === "index.html") {
         const heroActions = page.locator(".welcome-actions");
         assert.equal(await heroActions.getByRole("link").count(), 1);
@@ -944,11 +1110,11 @@ try {
       await page.keyboard.press("Enter");
       assert.ok(await page.locator("main").evaluate(element => element === document.activeElement));
       await page.setViewportSize({ width: 320, height: 256 });
-      assert.ok(await page.locator(".utility-announcement").isHidden(), "Mobile hides the rotating announcement and partner logos");
+      assert.ok(await page.locator(".utility-announcement").isHidden(), "Mobile retains the compact top bar");
       assert.equal(await page.locator('.utility-controls > a[href="faqs.html"]').count(), 0, "Inactive FAQ link is removed");
       assert.ok(await page.locator(".utility-socials").isVisible());
       assert.ok(await page.locator(".theme-toggle").isVisible());
-      assert.equal(await page.locator(".announcement-message a").getAttribute("href"), "dr1-foundation.html", "The Breaking announcement opens the DR1 press release");
+      assert.equal(await page.locator(".announcement-message").count(), 0, "The Breaking announcement is removed");
       if (file === "index.html") {
         for (const section of await page.locator('.mission-feature').all()) {
           assert.ok(await section.evaluate(e => e.querySelector('.mission-feature-media').getBoundingClientRect().bottom <= e.querySelector('.mission-feature-copy').getBoundingClientRect().top + 1), 'Homepage section photos precede copy on mobile');
@@ -972,7 +1138,7 @@ try {
       await page.locator(".menu > summary").focus();
       await page.keyboard.press("Enter");
       assert.ok(await page.locator(".mobile-navigation-dialog").evaluate(element => element.open));
-      assert.equal(await page.locator(".mobile-navigation-dialog > .audience-tabs").count(), 1, "Audience links move into the mobile menu without duplication");
+      assert.equal(await page.locator(".mobile-navigation-dialog .mobile-navigation-content > .audience-tabs").count(), 1, "Audience links move into the mobile menu without duplication");
       for (const name of ["For Scientists", "For Media"]) {
         const tab = audience.getByRole("link", { name, exact: true });
         await tab.focus();
@@ -981,10 +1147,13 @@ try {
       }
       await checkReflow(page, `${file} mobile menu`);
       assert.ok(await page.locator(".header-tools").evaluate(element => element.querySelector(".menu > summary").getBoundingClientRect().right <= element.querySelector(".site-search-button").getBoundingClientRect().left), "Menu and search controls do not overlap with enlarged text");
-      const science = page.locator(".mobile-navigation-dialog .primary-nav details").first();
+      const science = page.locator(".mobile-navigation-dialog .mobile-science-menu");
+      assert.equal(await science.locator("summary").innerText(), "THE SCIENCE", "The Science itself opens the dropdown");
+      assert.ok(await science.locator('a[href="science.html#dark-matter"]').isHidden());
       await science.locator("summary").focus();
       await page.keyboard.press("Enter");
-      await checkReflow(page, `${file} science submenu`);
+      assert.ok(await science.locator('a[href="science.html#dark-matter"]').isVisible());
+      await checkReflow(page, `${file} science dropdown`);
       await page.keyboard.press("Escape");
       assert.equal(await science.getAttribute("open"), null);
       await page.keyboard.press("Escape");
@@ -993,8 +1162,9 @@ try {
       await page.locator(".site-search-button").click();
       const mobileSearch = page.getByRole("search", { name: "Search Euclid UK", exact: true });
       await mobileSearch.getByRole("searchbox").fill("orbit");
-      await mobileSearch.getByRole("searchbox").press("Enter");
+      await page.locator(".search-results a").first().waitFor();
       await checkReflow(page, `${file} search with enlarged text and text spacing`);
+      if (file === "index.html") await page.screenshot({ path: resolve(output, `search-mobile-enlarged-${theme}.png`) });
       await page.emulateMedia({ forcedColors: "active" });
       await checkReflow(page, `${file} search in forced colours`);
       await page.keyboard.press("Escape");
@@ -1038,7 +1208,7 @@ try {
     assert.equal(await menu.evaluate(element => element.open), false);
     await menu.locator("summary").blur();
   }
-  assert.equal(await page.locator(".site-search-button .control-panel").count(), 1, "Homepage search uses the same button shape as other shared pages");
+  assert.equal(await page.locator(".site-search-button .control-panel").count(), 1, "Homepage search retains its decorative spacecraft background");
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 1280, height: 720 }, { width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 375, height: 812 }]) {
     await page.setViewportSize(viewport);
     await page.evaluate(() => scrollTo(0, 0));
@@ -1053,6 +1223,10 @@ try {
       const cue = await page.locator(".hero-scroll-cue").boundingBox();
       assert.ok(Math.abs(cue.x + cue.width / 2 - viewport.width / 2) < 1, "Down arrow is centred on the carousel");
       const controls = await page.locator(".carousel-controls").boundingBox();
+      const caption = await page.locator(".hero-footer .hero-caption:not([hidden])").boundingBox();
+      const copy = await page.locator(".hero-slide.is-active .hero-content").boundingBox();
+      assert.ok(Math.abs(caption.x - copy.x) < 1, "Image credit follows the copy's left edge");
+      assert.ok(Math.abs(caption.y + caption.height / 2 - controls.y - controls.height / 2) < 2, "Credits align vertically with carousel controls");
       const pagination = await page.locator(".carousel-pagination").boundingBox();
       assert.ok(cue.y >= pagination.y + pagination.height || cue.x + cue.width <= pagination.x, "Down arrow and slide dots do not overlap");
       const arrowBounds = await page.locator('.carousel-arrow[data-carousel-direction="1"]').boundingBox();
@@ -1089,12 +1263,11 @@ try {
   assert.ok(await mobilePanel.evaluate(element => element.matches(":modal")), "Navigation is a native modal with an inert background");
   const panelBounds = await mobilePanel.boundingBox();
   assert.equal(panelBounds.width, 390);
-  const headerBottom = await page.locator(".site-masthead").evaluate(element => element.getBoundingClientRect().bottom);
-  assert.ok(Math.abs(panelBounds.y - headerBottom) < 1, "Menu begins below the visible logo and utility bars");
-  assert.ok(Math.abs(panelBounds.y + panelBounds.height - 844) < 1, "Menu fills the remaining viewport");
+  assert.equal(panelBounds.y, 0, "Menu covers the masthead as well as the page");
+  assert.equal(panelBounds.height, 844, "Menu fills the entire viewport");
   assert.equal(await page.getByRole("button", { name: "Close menu", exact: true }).count(), 1);
   assert.equal(await page.locator(".mobile-navigation-close").innerText(), "", "Close button uses only the rounded cross");
-  assert.ok(await mobilePanel.evaluate(element => getComputedStyle(element).backgroundColor === getComputedStyle(document.body).backgroundColor), "Menu background follows the page theme");
+  assert.equal(await mobilePanel.locator(".mobile-navigation-surface").evaluate(element => getComputedStyle(element).backgroundColor), "rgb(242, 242, 242)", "The mobile menu is fully opaque");
   await page.locator(".mobile-navigation-close").focus();
   await page.keyboard.press("Shift+Tab");
   assert.ok(await mobilePanel.evaluate(element => element.contains(document.activeElement)), "Keyboard stays inside the full-screen menu");
@@ -1307,23 +1480,17 @@ try {
   await announcementPage.goto(pageUrl("index.html"));
   const announcementBar = announcementPage.locator(".utility-announcement");
   await announcementBar.waitFor({ state: "visible" });
-  await announcementPage.waitForFunction(() => document.querySelector(".utility-announcement").dataset.frame === "text");
   const announcementHeight = await announcementBar.evaluate(element => element.getBoundingClientRect().height);
-  await announcementPage.clock.runFor(9999);
-  assert.equal(await announcementBar.getAttribute("data-frame"), "text");
-  await announcementPage.clock.runFor(1);
-  assert.equal(await announcementBar.getAttribute("data-frame"), "logos");
-  assert.equal(await announcementBar.locator(".announcement-partners img").count(), 2);
+  assert.equal(await announcementBar.locator(".announcement-message").count(), 0);
+  assert.equal(await announcementBar.locator(".announcement-partners img:visible").count(), 2);
   assert.equal(await announcementBar.getByRole('link', { name: 'UK Space Agency', exact: true }).getAttribute('href'), 'https://www.gov.uk/government/case-studies/euclid');
   assert.equal(await announcementBar.getByRole('link', { name: 'European Space Agency (ESA)', exact: true }).getAttribute('href'), 'https://www.esa.int/missions/about-us/directorates/science/euclid');
-  assert.ok(await announcementBar.locator(".announcement-partners img").evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0)));
-  assert.equal(await announcementBar.evaluate(element => element.getBoundingClientRect().height), announcementHeight, "Rotating the top bar does not move the menu");
-  await announcementPage.clock.runFor(10000);
-  assert.equal(await announcementBar.getAttribute("data-frame"), "text", "Announcement rotation loops");
+  await announcementPage.clock.runFor(20000);
+  assert.equal(await announcementBar.getAttribute("data-frame"), null, "Partner logos do not rotate");
+  assert.equal(await announcementBar.locator(".announcement-partners img:visible").count(), 2);
+  assert.equal(await announcementBar.evaluate(element => element.getBoundingClientRect().height), announcementHeight);
   await announcementPage.emulateMedia({ reducedMotion: "reduce" });
-  await announcementPage.waitForFunction(() => !document.querySelector(".utility-announcement").hasAttribute("data-rotating"));
-  assert.ok(await announcementBar.locator(".announcement-message").isVisible());
-  assert.ok(await announcementBar.locator(".announcement-partners").isHidden(), "Reduced motion keeps the announcement static");
+  assert.ok(await announcementBar.locator(".announcement-partners").isVisible());
   await announcementContext.close();
   const noScript = await browser.newContext({ viewport: { width: 320, height: 700 }, javaScriptEnabled: false });
   const fallback = await noScript.newPage();

@@ -5,7 +5,7 @@
 .mission-stats { display: flex; flex-wrap: wrap; gap: 1.5rem; padding-block: 1.5rem; border-block: 1px solid currentColor; }
 .mission-stats > div { flex: 1 1 8rem; display: flex; flex-direction: column; }
 .mission-stats dt { order: 2; font-size: 1rem; }
-.mission-stats dd { order: 1; margin: 0 0 .5rem; font-family: Anton, sans-serif; font-size: 2.5rem; }
+.mission-stats dd { order: 1; margin: 0 0 .5rem; font-family: Anton, sans-serif; font-size: 2.5rem; text-transform: uppercase; }
 .mission-model, .mission-video { margin: 2rem 0; }
 .mission-model iframe { width: 100%; height: 36rem; border: 1px solid currentColor; }
 .mission-video { max-width: 24rem; }
@@ -36,13 +36,13 @@
 .science-introduction-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: start; }
 .science-introduction-copy, .science-video-cards { min-width: 0; }
 .science-video-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
-.science-video-cards .mission-video { width: 100%; max-width: none; margin: 0; border-radius: .75rem; background: var(--control-hover); }
-.science-video-cards iframe { display: block; border: 0; border-radius: .75rem .75rem 0 0; background: #000; }
-.science-video-cards figcaption { margin: 0; padding: 1rem; font-family: Anton, sans-serif; text-transform: uppercase; line-height: 1.35; border-radius: 0 0 .75rem .75rem; }
+.science-video-cards .mission-video { width: 100%; max-width: none; margin: 0; border-radius: var(--card-radius); border-bottom: var(--panel-fold-depth) solid var(--muted); background: var(--editorial-surface); }
+.science-video-cards iframe { display: block; border: 0; border-radius: var(--card-radius) var(--card-radius) 0 0; background: #000; }
+.science-video-cards figcaption { margin: 0; padding: 1rem; font-family: Anton, sans-serif; text-transform: uppercase; line-height: 1.35; border-radius: 0 0 .5rem .5rem; }
 .science-video-cards figcaption a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ink); }
 @media (max-width: 65rem) { .science-introduction-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 30rem) { .science-video-cards { grid-template-columns: minmax(0, 1fr); max-width: 24rem; margin-inline: auto; } }
-@media (forced-colors: active) { .science-video-cards .mission-video { background: Canvas; color: CanvasText; border: 1px solid CanvasText; } }
+@media (forced-colors: active) { .science-video-cards .mission-video { background: Canvas; color: CanvasText; border: 1px solid CanvasText; border-bottom-width: var(--panel-fold-depth); } }
 
 button.matter-frame { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: start; }
 

@@ -1,7 +1,26 @@
 (() => {
   "use strict";
 
-  const data = window.EUCLID_ORBIT_DATA;
+  const skyIntegration = window.EUCLID_SKY_INTEGRATION || null;
+  function orbitTimestamp(value) {
+    return Date.parse(/Z$/.test(value) ? value : `${value.replace(" ", "T")}:00Z`);
+  }
+  function orbitThroughNow(source) {
+    if (!source) return source;
+    const now = Date.now(), times = source.dates.map(orbitTimestamp);
+    const firstFuture = times.findIndex(value => value > now);
+    if (firstFuture < 0) return source;
+    if (firstFuture === 0) return null;
+    const clipped = { ...source, dates: source.dates.slice(0, firstFuture) };
+    const t = (now-times[firstFuture-1])/(times[firstFuture]-times[firstFuture-1]);
+    for (const axis of ['x','y','z']) {
+      clipped[axis] = source[axis].slice(0,firstFuture);
+      if (t > 0) clipped[axis].push(source[axis][firstFuture-1] + t*(source[axis][firstFuture]-source[axis][firstFuture-1]));
+    }
+    if (t > 0) clipped.dates.push(new Date(now).toISOString());
+    return clipped;
+  }
+  const data = skyIntegration ? orbitThroughNow(window.EUCLID_ORBIT_DATA) : window.EUCLID_ORBIT_DATA;
   const starCatalogue = window.EUCLID_STAR_CATALOG;
   const surveyProgressData = window.EUCLID_SURVEY_PROGRESS_DATA;
   const lunarEphemeris = window.EUCLID_LUNAR_EPHEMERIS;
@@ -67,7 +86,7 @@
     : Number.POSITIVE_INFINITY;
   const WORLD_SCALE = 1 / 1_000_000;
   const WORLD_CENTRE_X = 830_000;
-  const EARTH_RADIUS = 0.12;
+  const EARTH_RADIUS = skyIntegration ? 0.108 : 0.12;
   const MOON_RADIUS = EARTH_RADIUS * (1_737.4 / 6_371);
   // Keep the spacecraft's visible size independent of the units used by its
   // source model. The detailed asset is centred and normalised when loaded.
@@ -175,12 +194,12 @@
 
   try {
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x000205);
+    scene.background = skyIntegration ? null : new THREE.Color(0x000205);
 
     camera = new THREE.PerspectiveCamera(43, 1, 0.002, 420);
     renderer = new THREE.WebGLRenderer({
       antialias: true,
-      alpha: false,
+      alpha: !!skyIntegration,
       powerPreference: "high-performance"
     });
   } catch (error) {
@@ -224,9 +243,7 @@
   }
 
   const orbitPoints = Array.from({ length: pointCount }, (_, index) => trajectoryPoint(index));
-  const trajectoryTimes = data.dates.map((value) =>
-    Date.parse(`${value.replace(" ", "T")}:00Z`)
-  );
+  const trajectoryTimes = data.dates.map(orbitTimestamp);
   const galacticReleaseState = trajectoryStateAt(GALACTIC_BULGE_RELEASE_TIME);
   const galacticReleaseProgress =
     galacticReleaseState.lowerIndex +
@@ -261,7 +278,7 @@
       `${(galacticReleaseProgress / lastIndex) * 100}%`
     );
   }
-  const manoeuvreData = normaliseManoeuvreData(data.manoeuvres);
+  const manoeuvreData = skyIntegration ? [] : normaliseManoeuvreData(data.manoeuvres);
   const initialTrajectory = trajectoryStateAt(Date.now());
   const latestPosition = initialTrajectory.position.clone();
   let currentIndex = initialTrajectory.lowerIndex;
@@ -298,6 +315,7 @@
     firstMosaicFeature.group
   );
   scene.add(starField);
+  if (skyIntegration) starField.visible = false;
 
   const earth = makeEarth();
   scene.add(earth.group);
@@ -421,7 +439,10 @@
     const actions = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'in', '=': 'in', '-': 'out' };
     if (actions[event.key]) { event.preventDefault(); adjustCamera(actions[event.key]); }
     else if (/^[1-6]$/.test(event.key)) {
-      event.preventDefault(); focusSceneObject(['euclid', 'earth', 'moon', 'sun', 'l2', 'solar'][Number(event.key) - 1]);
+      event.preventDefault();
+      const target = ['euclid','earth','moon','sun','l2','solar'][Number(event.key)-1];
+      if (skyIntegration && Number(event.key)<=4) skyIntegration.api?.inspect(target);
+      else { skyIntegration?.api?.closeInfo(); focusSceneObject(target); }
     }
   });
   bindSkyFeatureHotspot(galacticCentreHotspot, galacticCentreFeature);
@@ -551,11 +572,11 @@
   Promise.allSettled([
     loadEarthTextures(),
     loadMoonTexture(),
-    loadMilkyWayTexture(),
+    skyIntegration ? Promise.resolve(null) : loadMilkyWayTexture(),
     loadSpacecraftModel(),
-    loadGalacticCentreTexture(),
-    loadFirstMosaicTexture(),
-    loadSurveyProgressTexture(),
+    skyIntegration ? Promise.resolve(null) : loadGalacticCentreTexture(),
+    skyIntegration ? Promise.resolve(null) : loadFirstMosaicTexture(),
+    skyIntegration ? Promise.resolve(null) : loadSurveyProgressTexture(),
     loadSunTexture()
   ]).then((results) => {
     const modelResult = results[3];
@@ -568,6 +589,79 @@
     loadingScreen.classList.add("loaded");
     guidedTour?.setReady(true);
   });
+
+  if (skyIntegration) {
+    const axisY = new THREE.Vector3(0, 1, 0);
+    const degrees = 180 / Math.PI;
+    const equatorialDirection = world => {
+      const v = world.clone().applyAxisAngle(axisY, -starField.rotation.y);
+      const e = 23.4392911 / degrees;
+      return new THREE.Vector3(-v.x, -v.z * Math.cos(e) - v.y * Math.sin(e), -v.z * Math.sin(e) + v.y * Math.cos(e)).normalize();
+    };
+    const skyDirection = (ra, dec) => equatorialVectorToPage(new THREE.Vector3(Math.cos(dec/degrees)*Math.cos(ra/degrees),Math.cos(dec/degrees)*Math.sin(ra/degrees),Math.sin(dec/degrees))).applyAxisAngle(axisY,starField.rotation.y);
+    const horizontalFov = () => 2 * Math.atan(Math.tan(camera.fov / degrees / 2) * camera.aspect) * degrees;
+    let inspected = null;
+    const masks = new Map();
+    const body = view => ({ earth:earth.sphere, moon:moon.surface, sun:sun.children[0], euclid:spacecraftModel || craftLocator })[view];
+    function closeObjectInfo() { inspected=null; for(const mask of masks.values())mask.visible=false; }
+    function inspectObject(view) {
+      const object=body(view); if(!object)return;
+      if(inspected===view){closeObjectInfo();return;}
+      closeObjectInfo();inspected=view;
+      if(!masks.has(view)) {
+        const mask=object.clone(true), material=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.72,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,toneMapped:false});
+        mask.position.set(0,0,0);mask.quaternion.identity();mask.scale.set(1,1,1);
+        mask.traverse(node=>{if(node.isMesh){node.material=material;node.renderOrder=1000;}});
+        object.add(mask);masks.set(view,mask);
+      }
+      masks.get(view).visible=true;
+      focusSceneObject(view);
+    }
+    skyIntegration.api = {
+      renderNow() { renderer.render(scene,camera); },
+      timeRange() { return {start:trajectoryTimes[0],end:trajectoryTimes[lastIndex],maximum:lastIndex}; },
+      projectBody(view) { const object=body(view);if(!object)return null;const p=object.getWorldPosition(new THREE.Vector3()).project(camera);return {x:(p.x+1)*host.clientWidth/2,y:(1-p.y)*host.clientHeight/2,z:p.z}; },
+      inspect: inspectObject,
+      closeInfo: closeObjectInfo,
+      inspectAt(x,y,radius=10) {const target=pickSceneObject(x,y,radius);if(target){inspectObject(target);return true;}closeObjectInfo();return false;},
+      objectInfo() {
+        if(!inspected)return null;
+        const object=body(inspected), bounds=new THREE.Box3().setFromObject(object), points=[];
+        for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z])points.push(new THREE.Vector3(x,y,z).project(camera));
+        const centre=bounds.getCenter(new THREE.Vector3()).project(camera);
+        if(centre.z<=-1||centre.z>=1)return null;
+        const width=host.clientWidth,height=host.clientHeight;
+        const target=inspected==='earth'?SUN_POSITION:EARTH_POSITION;
+        const distance=object.getWorldPosition(new THREE.Vector3()).distanceTo(target)/WORLD_SCALE;
+        const date=showingCurrentTime?new Date(trajectoryTimes[lastIndex]):new Date(trajectoryTimes[currentIndex]);
+        return {name:{earth:'Earth',moon:'Moon',sun:'Sun',euclid:'Euclid'}[inspected],date:formatFullUKDate(date),distance:`${Math.round(distance).toLocaleString('en-GB')} km from ${inspected==='earth'?'the Sun':'Earth'}`,x:(centre.x+1)*width/2,y:(1-centre.y)*height/2,width:(Math.max(...points.map(v=>v.x))-Math.min(...points.map(v=>v.x)))*width/2,height:(Math.max(...points.map(v=>v.y))-Math.min(...points.map(v=>v.y)))*height/2};
+      },
+      pose() {
+        const forward = camera.getWorldDirection(new THREE.Vector3());
+        const eq = equatorialDirection(forward), ra = (Math.atan2(eq.y,eq.x)*degrees+360)%360, dec = Math.asin(Math.max(-1,Math.min(1,eq.z)))*degrees;
+        const north = equatorialVectorToPage(new THREE.Vector3(-Math.sin(dec/degrees)*Math.cos(ra/degrees),-Math.sin(dec/degrees)*Math.sin(ra/degrees),Math.cos(dec/degrees))).applyAxisAngle(axisY,starField.rotation.y);
+        const right = new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion), up = new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);
+        return {ra,dec,fov:horizontalFov(),rotation:-Math.atan2(north.dot(right),north.dot(up))*degrees};
+      },
+      field: horizontalFov,
+      setField(value) { cameraTransition=null;camera.fov=2*Math.atan(Math.tan(Math.max(.004,Math.min(140,value))/degrees/2)/camera.aspect)*degrees;camera.updateProjectionMatrix(); },
+      drag(dx,dy) {
+        cameraTransition=null; activeView=null;
+        const offset=camera.position.clone().sub(controls.target), spherical=new THREE.Spherical().setFromVector3(offset), scale=horizontalFov()/degrees/host.clientWidth;
+        spherical.theta-=dx*scale;spherical.phi-=dy*scale;spherical.makeSafe();
+        camera.position.copy(controls.target).add(offset.setFromSpherical(spherical));controls.update();
+      },
+      look(ra,dec,field) {
+        cameraTransition=null;activeView=null;
+        controls.target.copy(camera.position).add(skyDirection(ra,dec));camera.lookAt(controls.target);controls.update();this.setField(field);
+      },
+      command(key) { host.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true})); },
+      projectSky(ra,dec) {
+        const v=skyDirection(ra,dec).multiplyScalar(100).add(camera.position).project(camera);
+        return [(v.x+1)*host.clientWidth/2,(1-v.y)*host.clientHeight/2,v.z];
+      }
+    };
+  }
 
   requestAnimationFrame(animate);
 
@@ -2861,9 +2955,11 @@
         : 10;
     const objectView = pickSceneObject(event.clientX, event.clientY, radius);
     if (objectView) {
-      focusSceneObject(objectView);
+      if (skyIntegration) skyIntegration.api.inspect(objectView);
+      else focusSceneObject(objectView);
       return;
     }
+    skyIntegration?.api?.closeInfo();
     const skyFeature = pickSkyFeature(event.clientX, event.clientY);
     if (skyFeature && skyFeature.hotspotElement) {
       lastEmptyTap = null;
@@ -3140,16 +3236,12 @@
         0.35
       );
       const segments = Math.min(points.length - 1, 1350);
-      const path = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, segments, 0.0018, 6, false),
-        new THREE.MeshBasicMaterial({
-          color: 0xdce2e6,
-          transparent: true,
-          opacity: pathOpacity,
-          depthWrite: false,
-          toneMapped: false
-        })
-      );
+      const pathOptions = { color: 0xdce2e6, transparent: true, opacity: pathOpacity, depthWrite: false, toneMapped: false };
+      // A screen-width line keeps the optional foreground unobtrusive when
+      // inspecting the spacecraft; a world-radius tube grows into a band.
+      const path = skyIntegration
+        ? new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(segments)), new THREE.LineBasicMaterial(pathOptions))
+        : new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.0018, 6, false), new THREE.MeshBasicMaterial(pathOptions));
       path.material.onBeforeCompile = (shader) => {
         shader.uniforms.uSpacecraftFade = spacecraftFade;
         shader.fragmentShader = shader.fragmentShader
@@ -3714,6 +3806,7 @@
 
   function updateEphemerisLabels() {
     if (!timelineEndLabel) return;
+    if (skyIntegration) { timelineEndLabel.textContent = trajectoryTimes[lastIndex] >= Date.now()-120000 ? 'Today' : 'Latest available'; return; }
     const finalDate = new Date(trajectoryTimes[lastIndex]);
     const finalLabel = new Intl.DateTimeFormat("en-GB", {
       month: "short",
@@ -4121,6 +4214,7 @@
     updateLabels();
     updateManoeuvreTooltip();
     updateOrbitSpacecraftFade();
+    if (skyIntegration?.api) skyIntegration.onCamera?.(skyIntegration.api.pose());
     renderer.render(scene, camera);
     requestAnimationFrame(animate);
   }

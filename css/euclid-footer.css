@@ -255,6 +255,11 @@ html[data-theme="dark"] .site-footer-partners .footer-logo-dark {
   flex-basis: 100%;
 }
 
+.site-footer-preference-separator {
+  display: inline-block;
+  margin-inline: .75rem;
+}
+
 .site-footer .site-contrast-link {
   color: var(--ink);
   font-size: 1rem;

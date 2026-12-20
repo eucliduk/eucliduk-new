@@ -22,7 +22,7 @@ body.euclid-site { height: auto; min-height: 100vh; min-width: 0; overflow: visi
 .portrait-img { position: relative; }
 .portrait-img img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .portrait-overlay, .portrait-body { padding: 1.5rem; }
-.portrait-name { font-family: "Anton", sans-serif; font-weight: 400; }
+.portrait-name { font-family: "Anton", sans-serif; font-weight: 400; text-transform: uppercase; }
 .portrait-tag { margin: 0; }
 .portrait-quote { margin: 0; }
 .talk-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2rem; margin-block: 2rem; }
@@ -39,7 +39,7 @@ body.euclid-site { height: auto; min-height: 100vh; min-width: 0; overflow: visi
 .orbit-page .orbit-story { background: var(--surface); color: var(--ink); }
 .gallery-site #gallery-page { padding-top: 0; }
 .gallery-site .intro { padding: 3rem var(--page-gutter); background: var(--surface); color: var(--ink); }
-.gallery-site .intro h1 { font-family: "Anton", sans-serif; font-weight: 400; font-size: clamp(3rem, 7.7vw, 6.5rem); overflow-wrap: anywhere; }
+.gallery-site .intro h1 { font-family: "Anton", sans-serif; font-weight: 400; font-size: clamp(3rem, 7.7vw, 6.5rem); overflow-wrap: anywhere; text-transform: uppercase; }
 .gallery-site .intro__copy > p:first-child { color: var(--ink); font-size: clamp(1rem, 1.6vw, 1.25rem); }
 .gallery-site :is(.eyebrow, .intro__instruction) { font-size: .875rem; }
 .gallery-site :is(.image-viewer, .image-viewer__backdrop, .viewer-control) { background: var(--surface); color: var(--ink); }

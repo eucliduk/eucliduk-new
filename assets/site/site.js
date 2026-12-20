@@ -41,9 +41,10 @@
       buttons.forEach(option => option.setAttribute("aria-pressed", String(option === button)));
       items.forEach(item => { item.hidden = audience !== "all" && !item.dataset.audiences.split(" ").includes(audience); });
       sections.forEach(section => { section.hidden = !section.querySelector("[data-resource-item]:not([hidden])"); });
-      resourceLibrary.querySelectorAll("[data-events-placeholder]").forEach(message => { message.hidden = message.dataset.eventsPlaceholder !== audience; });
+      const visibleCount = items.filter(item => !item.hidden).length;
+      resourceLibrary.querySelectorAll("[data-events-placeholder]").forEach(message => { message.hidden = message.dataset.eventsPlaceholder !== audience || visibleCount > 0; });
       const label = audience === "all" ? "all audiences" : button.textContent.trim().toLocaleLowerCase();
-      status.textContent = resourceLibrary.hasAttribute("data-events-library") ? `Showing ${audience === "all" ? "all events" : `${audience} events`}.${audience === "upcoming" ? " Dates coming soon." : ""}` : resourceLibrary.hasAttribute("data-people-library") ? `Showing portraits captured at ${audience === "all" ? "all events" : button.textContent.trim()}.` : `Showing resources for ${label}.`;
+      status.textContent = resourceLibrary.hasAttribute("data-events-library") ? `Showing ${audience === "all" ? "all events" : `${audience} events`}.${audience === "upcoming" && !visibleCount ? " Dates coming soon." : ""}` : resourceLibrary.hasAttribute("data-people-library") ? `Showing portraits captured at ${audience === "all" ? "all events" : button.textContent.trim()}.` : `Showing resources for ${label}.`;
     };
     buttons.forEach(button => button.addEventListener("click", () => selectAudience(button)));
     if (resourceLibrary.hasAttribute("data-events-library")) {
@@ -58,39 +59,12 @@
     filters.hidden = false;
     selectAudience(buttons[0]);
   }
-  const announcement = document.querySelector(".utility-announcement");
-  if (announcement) {
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-    const forcedColors = matchMedia("(forced-colors: active)");
-    const mobileAnnouncement = matchMedia("(max-width: 45rem)");
-    let rotationTimer;
-    const updateAnnouncement = () => {
-      clearTimeout(rotationTimer);
-      const staticDisplay = reducedMotion.matches || forcedColors.matches;
-      announcement.toggleAttribute("data-rotating", !staticDisplay);
-      if (staticDisplay) announcement.dataset.frame = "text";
-      else announcement.dataset.frame ||= "text";
-      if (staticDisplay || mobileAnnouncement.matches || document.hidden || announcement.matches(":hover, :focus-within")) return;
-      rotationTimer = setTimeout(() => {
-        announcement.dataset.frame = announcement.dataset.frame === "text" ? "logos" : "text";
-        updateAnnouncement();
-      }, 10000);
-    };
-    announcement.addEventListener("pointerenter", updateAnnouncement);
-    announcement.addEventListener("pointerleave", updateAnnouncement);
-    announcement.addEventListener("focusin", updateAnnouncement);
-    announcement.addEventListener("focusout", () => setTimeout(updateAnnouncement, 0));
-    reducedMotion.addEventListener("change", updateAnnouncement);
-    forcedColors.addEventListener("change", updateAnnouncement);
-    mobileAnnouncement.addEventListener("change", updateAnnouncement);
-    document.addEventListener("visibilitychange", updateAnnouncement);
-    updateAnnouncement();
-  }
-  const searchButton = document.querySelector(".site-search-button");
-  const headerTools = document.querySelector(".header-tools");
-  const searchForm = headerTools.querySelector("form");
+  const searchButton = document.querySelector(".app-header .site-search-button");
+  const searchDialog = document.getElementById("site-search-panel");
+  document.body.append(searchDialog);
+  const searchForm = searchDialog.querySelector("form");
   const searchInput = searchForm.querySelector("input");
-  const searchSuggestions = headerTools.querySelector(".search-suggestions");
+  const searchSuggestions = searchDialog.querySelector(".search-suggestions");
   const searchResults = searchSuggestions.querySelector(".search-results");
   const searchStatus = searchSuggestions.querySelector(".search-status");
   const searchEntries = JSON.parse(document.querySelector("#site-search-index").textContent);
@@ -130,30 +104,47 @@
   };
   searchButton.hidden = false;
   searchButton.addEventListener("click", () => {
-    if (!searchForm.hidden) { runSearch(); searchInput.focus(); return; }
+    if (searchDialog.open) { searchInput.focus(); return; }
+    document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
     document.querySelectorAll(".app-header details[open]").forEach(details => { details.open = false; });
-    headerTools.querySelectorAll(":scope > .menu, :scope > .desktop-navigation").forEach(menu => { menu.inert = true; });
-    headerTools.dataset.searchOpen = "true";
-    searchForm.hidden = false;
+    document.body.classList.add("site-search-open");
     searchButton.setAttribute("aria-expanded", "true");
+    searchDialog.showModal();
+    searchDialog.scrollTop = 0;
     searchInput.focus();
     runSearch();
   });
-  const closeSearch = (restoreFocus = true) => {
+  const restoreSearch = () => {
     clearTimeout(searchTimer);
-    searchForm.hidden = true;
-    searchSuggestions.hidden = true;
-    delete headerTools.dataset.searchOpen;
-    headerTools.querySelectorAll(":scope > .menu, :scope > .desktop-navigation").forEach(menu => { menu.inert = false; });
+    searchDialog.classList.remove("is-closing");
+    document.body.classList.remove("site-search-open");
     searchButton.setAttribute("aria-expanded", "false");
-    if (restoreFocus) searchButton.focus({ preventScroll: true });
+    searchButton.focus({ preventScroll: true });
   };
-  searchForm.querySelector(".search-close").addEventListener("click", () => closeSearch());
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !searchForm.hidden) { event.preventDefault(); closeSearch(); }
+  const closeSearch = (immediate = false) => {
+    if (!searchDialog.open || searchDialog.classList.contains("is-closing")) return;
+    clearTimeout(searchTimer);
+    const finishClose = () => { searchDialog.close(); restoreSearch(); };
+    if (immediate === true) { finishClose(); return; }
+    searchDialog.classList.add("is-closing");
+    const transitions = searchDialog.getAnimations();
+    if (transitions.length) Promise.allSettled(transitions.map(animation => animation.finished)).then(finishClose);
+    else finishClose();
+  };
+  searchDialog.addEventListener("close", () => {
+    if (!searchDialog.open && document.body.classList.contains("site-search-open")) restoreSearch();
   });
-  document.addEventListener("pointerdown", event => {
-    if (!searchForm.hidden && !headerTools.contains(event.target)) closeSearch(false);
+  searchDialog.querySelector(".search-close").addEventListener("click", () => closeSearch());
+  searchDialog.addEventListener("cancel", event => { event.preventDefault(); closeSearch(); });
+  searchDialog.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeSearch(); return; }
+    if (event.key !== "Tab") return;
+    const targets = [...searchDialog.querySelectorAll('button, input, a[href]')]
+      .filter(element => element.getClientRects().length && !element.disabled);
+    const first = targets[0];
+    const last = targets.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   });
   searchForm.addEventListener("submit", event => { event.preventDefault(); runSearch(); });
   searchInput.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 250); });
@@ -339,21 +330,20 @@
   const audienceNavigation = masthead.querySelector(".audience-tabs");
   const utilityBar = masthead.querySelector(".utility-bar");
   const mobileMenu = masthead.querySelector(".menu");
-  const compactHeader = matchMedia("(max-width: 45rem)");
+  const menuViewport = matchMedia("(max-width: 75rem)");
   const arrangeAudienceNavigation = () => {
     const focusedLink = audienceNavigation.contains(document.activeElement) ? document.activeElement : null;
-    const destination = compactHeader.matches
-      ? document.querySelector(".mobile-navigation-dialog[open]") || mobileMenu
+    const destination = menuViewport.matches
+      ? document.querySelector(".mobile-navigation-dialog[open] .mobile-navigation-content") || mobileMenu
       : utilityBar;
     destination.append(audienceNavigation);
     focusedLink?.focus({ preventScroll: true });
   };
   arrangeAudienceNavigation();
-  compactHeader.addEventListener("change", arrangeAudienceNavigation);
+  menuViewport.addEventListener("change", arrangeAudienceNavigation);
   // Native modal provides focus containment and an inert page behind navigation.
   const menuTrigger = mobileMenu.querySelector(":scope > summary");
   const menuNavigation = mobileMenu.querySelector(":scope > .primary-nav");
-  const menuViewport = matchMedia("(max-width: 75rem)");
   const menuDialog = document.createElement("dialog");
   menuDialog.className = "mobile-navigation-dialog";
   menuDialog.id = "mobile-navigation-dialog";
@@ -364,36 +354,84 @@
   menuClose.setAttribute("aria-label", "Close menu");
   menuClose.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>';
   menuClose.autofocus = true;
-  menuDialog.append(menuClose);
+  const headerBrand = masthead.querySelector(".brand");
+  const menuBrand = document.createElement("a");
+  menuBrand.className = "mobile-navigation-brand";
+  menuBrand.href = headerBrand.href;
+  headerBrand.childNodes.forEach(node => menuBrand.append(node.cloneNode(true)));
+  const menuHeading = document.createElement("div");
+  menuHeading.className = "mobile-navigation-heading";
+  menuHeading.append(menuClose);
+  const menuSurface = document.createElement("div");
+  menuSurface.className = "mobile-navigation-surface";
+  menuSurface.setAttribute("aria-hidden", "true");
+  const menuContent = document.createElement("div");
+  menuContent.className = "mobile-navigation-content";
+  menuContent.append(menuHeading);
+  menuDialog.append(menuSurface, menuBrand, menuContent);
+  const positionMenuBrand = () => {
+    const bounds = headerBrand.getBoundingClientRect();
+    menuDialog.style.setProperty("--menu-brand-left", `${bounds.left}px`);
+    menuDialog.style.setProperty("--menu-brand-top", `${Math.max(0, bounds.top)}px`);
+    menuDialog.style.setProperty("--menu-brand-width", `${bounds.width}px`);
+    menuDialog.style.setProperty("--menu-brand-height", `${bounds.height}px`);
+    menuDialog.style.setProperty("--menu-brand-resting-ink", getComputedStyle(headerBrand).color);
+  };
   document.body.append(menuDialog);
   menuTrigger.setAttribute("aria-controls", menuDialog.id);
   menuTrigger.setAttribute("aria-haspopup", "dialog");
   menuTrigger.setAttribute("aria-expanded", "false");
+  let menuCloseRequest = 0;
   const restoreMenu = () => {
+    menuCloseRequest++;
+    menuDialog.classList.remove("is-closing");
     mobileMenu.append(menuNavigation);
     arrangeAudienceNavigation();
     document.body.classList.remove("mobile-navigation-open");
     menuTrigger.setAttribute("aria-expanded", "false");
-    if (menuViewport.matches) menuTrigger.focus({ preventScroll: true });
+    if (menuViewport.matches && !document.querySelector("dialog[open]")) menuTrigger.focus({ preventScroll: true });
   };
-  menuDialog.addEventListener("close", restoreMenu);
-  menuClose.addEventListener("click", () => menuDialog.close());
-  const positionMenu = () => {
-    const bottom = masthead.getBoundingClientRect().bottom;
-    menuDialog.style.setProperty("--mobile-menu-top", `${Math.max(0, Math.min(bottom, innerHeight - 88))}px`);
+  const closeMenu = (immediate = false) => {
+    if (!menuDialog.open || (immediate !== true && menuDialog.classList.contains("is-closing"))) return;
+    const request = ++menuCloseRequest;
+    const finishClose = () => {
+      if (request !== menuCloseRequest || !menuDialog.open) return;
+      menuDialog.close();
+      restoreMenu();
+    };
+    if (immediate === true) { finishClose(); return; }
+    menuDialog.classList.add("is-closing");
+    const transitions = [...menuSurface.getAnimations(), ...menuContent.getAnimations()];
+    if (transitions.length) Promise.allSettled(transitions.map(animation => animation.finished)).then(finishClose);
+    else finishClose();
   };
+  const dismissMenu = () => {
+    const openSubmenu = menuDialog.querySelector("details[open]");
+    if (openSubmenu) {
+      openSubmenu.open = false;
+      openSubmenu.querySelector("summary").focus();
+    } else closeMenu();
+  };
+  menuDialog.addEventListener("close", () => {
+    if (!menuDialog.open && document.body.classList.contains("mobile-navigation-open")) restoreMenu();
+  });
+  menuClose.addEventListener("click", () => closeMenu());
   menuTrigger.addEventListener("click", event => {
     if (!menuViewport.matches) return;
     event.preventDefault();
-    closeSearch(false);
-    menuDialog.append(menuNavigation);
-    if (compactHeader.matches) menuDialog.append(audienceNavigation);
+    if (menuDialog.open) return;
+    closeSearch(true);
+    menuCloseRequest++;
+    positionMenuBrand();
+    menuContent.append(menuNavigation);
+    if (menuViewport.matches) menuContent.append(audienceNavigation);
     document.body.classList.add("mobile-navigation-open");
     menuTrigger.setAttribute("aria-expanded", "true");
-    positionMenu();
     menuDialog.showModal();
+    menuDialog.scrollTop = 0;
   });
   menuDialog.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); dismissMenu(); return; }
     if (event.key !== "Tab") return;
     const targets = [...menuDialog.querySelectorAll('a[href], button:not([disabled]), summary, input:not([disabled]), [tabindex="0"]')]
       .filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== "hidden");
@@ -402,21 +440,13 @@
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   });
-  menuDialog.addEventListener("cancel", event => {
-    const openSubmenu = menuDialog.querySelector("details[open]");
-    if (openSubmenu) {
-      event.preventDefault();
-      openSubmenu.open = false;
-      openSubmenu.querySelector("summary").focus();
-    }
-  });
+  menuDialog.addEventListener("cancel", event => { event.preventDefault(); dismissMenu(); });
   const adaptMenu = () => {
-    if (menuDialog.open && !menuViewport.matches) menuDialog.close();
+    if (menuDialog.open && !menuViewport.matches) closeMenu(true);
   };
-  compactHeader.addEventListener("change", adaptMenu);
   menuViewport.addEventListener("change", adaptMenu);
   const updateMasthead = () => {
-    if (menuDialog.open) positionMenu();
+    if (menuDialog.open) positionMenuBrand();
     const height = masthead.getBoundingClientRect().height;
     const sticky = height < innerHeight * .6;
     masthead.dataset.sticky = String(sticky);
@@ -491,6 +521,7 @@
       });
       activeSlide = nextSlide;
       hero.dataset.activeSlide = String(activeSlide);
+      hero.querySelectorAll("[data-hero-caption]").forEach(caption => { caption.hidden = Number(caption.dataset.heroCaption) !== activeSlide; });
       pages.forEach((page, position) => page.setAttribute("aria-current", String(position === activeSlide)));
       if (moveFocus) pages[activeSlide].focus({ preventScroll: true });
       if (announce) status.textContent = `Slide ${activeSlide + 1} of ${slides.length}: ${slides[activeSlide].dataset.slideName}`;
@@ -641,7 +672,7 @@
   });
   document.querySelectorAll(".primary-nav details").forEach(details => {
     const summary = details.querySelector("summary");
-    details.closest('.nav-group')?.querySelector(':scope > a').addEventListener('keydown', event => {
+    details.closest('.nav-group')?.querySelector(':scope > a')?.addEventListener('keydown', event => {
       if (event.key !== 'ArrowDown') return;
       event.preventDefault(); details.open = true;
       details.querySelector('.nav-submenu a')?.focus();

@@ -90,25 +90,8 @@ try {
   await page.screenshot({ path: resolve(output, "galactic-centre-mobile.png") });
   assert.deepEqual(errors, [], "Explorer has no uncaught script errors");
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(new URL("euclid-image-gallery.html?contrast=high", base).href);
-  await page.waitForFunction(() => document.querySelectorAll("#sensor-grid button").length > 0);
-  const firstImage = page.locator("#sensor-grid button").first();
-  await firstImage.focus();
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => !document.querySelector("#image-viewer").hidden);
-  assert.equal(await page.locator(".site-masthead").getAttribute("inert"), "");
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() => document.querySelector("#image-viewer").hidden);
-  assert.ok(await firstImage.evaluate(element => element === document.activeElement));
-  await scan(page, "Image gallery high contrast");
-  await page.screenshot({ path: resolve(output, "image-gallery.png") });
-  await page.getByRole("button", { name: "Switch to dark mode", exact: true }).click();
-  await scan(page, "Image gallery dark high contrast");
-  await page.setViewportSize({ width: 320, height: 844 });
-  await page.evaluate(() => document.documentElement.style.fontSize = "200%");
-  await page.addStyleTag({ content: "* { letter-spacing: .12em !important; word-spacing: .16em !important; } p { line-height: 1.5 !important; margin-bottom: 2em !important; }" });
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Gallery surrounding content reflows with enlarged text and spacing");
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  const retiredGallery = await page.request.get(new URL("euclid-image-gallery.html", base).href);
+  assert.equal(retiredGallery.status(), 404, "The retired gallery page is no longer published");
   await page.goto(new URL("euclid-orbit.html?contrast=high", base).href);
   await page.waitForTimeout(1500);
   assert.equal(await page.locator("h1").count(), 1);
@@ -137,4 +120,4 @@ try {
 if (failures.length) {
   console.error(failures.join("\n"));
   process.exitCode = 1;
-} else console.log("Explorer, gallery and orbit smoke checks passed. Review recorded contrast and incomplete results before release.");
+} else console.log("Explorer and orbit smoke checks passed. Review recorded contrast and incomplete results before release.");

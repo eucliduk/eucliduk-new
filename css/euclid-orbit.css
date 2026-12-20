@@ -1226,10 +1226,6 @@ html[data-theme="dark"] .loading-swirl {
   pointer-events: none;
 }
 
-.info-button:hover .info-panel-face {
-  fill: #eeeeee;
-}
-
 .info-button:focus-visible {
   outline: 3px solid var(--amber);
   outline-offset: 4px;

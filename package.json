@@ -3,7 +3,11 @@
   "private": true,
   "scripts": {
     "build:site": "node scripts/build_site.mjs --write",
-    "check:accessibility": "node scripts/check_accessibility.mjs"
+    "check:accessibility": "node scripts/check_accessibility.mjs",
+    "cms:sync": "node scripts/sync_wordpress.mjs",
+    "build:cms": "node scripts/build_cms.mjs",
+    "test:cms": "node --test scripts/cms/*.test.mjs",
+    "check:cms": "node scripts/check_cms.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.0",
@@ -11,5 +15,9 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "he": "1.2.0",
+    "sanitize-html": "2.18.2"
   }
 }

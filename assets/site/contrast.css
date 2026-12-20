@@ -1,5 +1,5 @@
 html[data-contrast="high"] :is(.discover, .join, .page-hero, .destination, .tag) { background: var(--surface); color: var(--ink); }
-html[data-contrast="high"] .audience-tab { background: #000; color: #fff; border: 1px solid #fff; }
+html[data-contrast="high"] .audience-tab { background: #000; color: #fff; border: 1px solid #fff; --audience-face: #000; --audience-ink: #fff; --audience-border: #fff; --audience-fold: #fff; }
 html[data-contrast="high"] :is(.coral, .blue) { background: transparent; color: var(--surface); border: 0; --panel-face: var(--ink); --panel-fold: var(--ink); }
 html[data-contrast="high"] :is(.hero, .cosmic-banner) { background: var(--surface); color: var(--ink); }
 html[data-contrast="high"] :is(.hero-image, .cosmic-banner > img) { opacity: .12; }
@@ -30,13 +30,42 @@ html[data-contrast="high"] .hero-scroll-cue { color: var(--ink); background: var
 html[data-contrast="high"] .hero-scroll-cue svg { filter: none; animation: none; }
 
 html[data-contrast="high"] .resource-card-grid { --resource-card-surface: var(--surface); --resource-card-title: var(--ink); --resource-card-accent: var(--ink); }
-html[data-contrast="high"] .school-resource { border: 1px solid var(--ink); }
+html[data-contrast="high"] .school-resource { border: 1px solid var(--ink); border-bottom-width: var(--panel-fold-depth); }
 
 html[data-contrast="high"] .image-card-carousel { --image-card-surface: var(--surface); }
 html[data-contrast="high"] .image-card-track figcaption { background: var(--surface); color: var(--ink); }
-html[data-contrast="high"] .news-story-card { background: var(--surface); color: var(--ink); border: 1px solid var(--ink); }
+html[data-contrast="high"] .news-story-card { background: var(--surface); color: var(--ink); border: 1px solid var(--ink); border-bottom-width: var(--panel-fold-depth); }
 html[data-contrast="high"] .news-story-body h3 { color: var(--ink); }
 
 html[data-contrast="high"] { --editorial-surface: var(--surface); --editorial-title: var(--ink); }
-html[data-contrast="high"] :is(.portrait-card, .people-profile-preview, .events-page .chapter, .event-recording, .media-coverage > .media-card, .events-page .talk-inner) { border: 1px solid var(--ink); }
+html[data-contrast="high"] :is(.portrait-card, .people-profile-preview, .chapter, .event-recording, .media-coverage > .media-card, .events-page .talk-inner, .science-video-cards .mission-video, .scientist-practical, .membership-steps > li, .membership-contribution, .media-content .press-contact, .media-image-links a) { border: 1px solid var(--ink); border-bottom-width: var(--panel-fold-depth); }
 html[data-contrast="high"] :is(.resource-filter, .people-list-toggle, .people-portrait-toggle, .people-name-picker summary, .people-name-list button) { border-color: var(--ink); }
+
+html[data-contrast="high"] .site-search-dialog { background: var(--surface); color: var(--ink); }
+html[data-contrast="high"] .mobile-navigation-dialog { --menu-overlay-surface: var(--surface); color: var(--ink); }
+html[data-contrast="high"] .site-search-form { background: var(--surface); border-color: var(--ink); color: var(--ink); }
+html[data-contrast="high"] .site-search-form:has(input:focus-visible) { outline-color: var(--ink); }
+@media (forced-colors: active) {
+  html[data-contrast="high"] .site-search-dialog, html[data-contrast="high"] .site-search-form { background: Canvas; border-color: ButtonText; color: CanvasText; }
+  html[data-contrast="high"] .site-search-form:has(input:focus-visible) { outline-color: Highlight; }
+  html[data-contrast="high"] .mobile-navigation-dialog { --menu-overlay-surface: Canvas; color: CanvasText; }
+}
+
+html[data-contrast="high"] .site-search-button:focus-visible::after { background: var(--ink); }
+@media (forced-colors: active) { html[data-contrast] .site-search-button:focus-visible::after { background: Highlight; } }
+
+html[data-contrast="high"] .pill-link:is(.coral, .blue) { text-decoration: none; }
+@media (forced-colors: none) {
+  html[data-contrast="high"] .pill-link:is(.coral, .blue):is(:hover, :focus-visible) { --panel-face: var(--surface); --panel-fold: var(--ink); --panel-stroke: var(--ink); --panel-border: 2px; color: var(--ink); }
+}
+
+@media (forced-colors: none) {
+  html[data-contrast="high"] .primary-nav :is(a, summary)[aria-current="page"] { color: #005a9c; text-decoration: none; }
+  html[data-contrast="high"][data-theme="dark"] .primary-nav :is(a, summary)[aria-current="page"] { color: #ffe060; }
+}
+
+html[data-contrast="high"] .hero-caption { color: var(--ink); background: transparent; }
+
+@media (forced-colors: active) {
+  :is(.mobile-navigation-dialog, .menu) .audience-tabs .audience-tab { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
+}

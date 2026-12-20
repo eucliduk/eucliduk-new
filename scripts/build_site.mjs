@@ -1,7 +1,10 @@
-import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { addContent, postContent } from './cms/render.mjs';
+import { escapeHTML } from './cms/wordpress.mjs';
+import { protectExternalMedia, privacyControls, decoratePrivacyButtons } from './external_media.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const directory = resolve(root, "assets/site");
@@ -9,13 +12,23 @@ const telescopeOutline = readFileSync(resolve(directory, "euclid-outline.svg"), 
 const versionedAsset = file => `assets/site/${file}?v=${createHash("sha256").update(readFileSync(resolve(directory, file))).digest("hex").slice(0, 12)}`;
 const heroLogo = readFileSync(resolve(directory, "logo-dark.svg"), "utf8").trim().replace("<svg ", '<svg class="hero-logo" role="img" aria-label="Euclid consortium UK" ').replace('fill="#ffffff"', 'fill="currentColor"');
 const sourceDirectory = resolve(root, "data/site");
-const pages = ["index.html", "science.html", "story.html", "dark-matter.html", "dark-energy.html", "orbit.html", "technology.html", "telescope.html", "big-data.html", "humans.html", "resources.html", "events.html", "press.html", "media.html", "dr1-foundation.html", "q1-release.html", "royal-society-exhibition.html", "faqs.html", "scientists.html", "membership.html"];
+const pages = ["index.html", "science.html", "story.html", "dark-matter.html", "dark-energy.html", "orbit.html", "technology.html", "telescope.html", "big-data.html", "humans.html", "resources.html", "events.html", "press.html", "media.html", "dr1-foundation.html", "q1-release.html", "royal-society-exhibition.html", "faqs.html", "scientists.html", "membership.html", "cookies.html"];
+const cmsPath = process.argv.find(argument => argument.startsWith('--cms='))?.slice(6);
+const cms = cmsPath ? JSON.parse(readFileSync(resolve(root, cmsPath), 'utf8')) : { version: 1, posts: [] };
+if (cms.version !== 1 || !Array.isArray(cms.posts)) throw new Error('Invalid WordPress snapshot. Run npm run cms:sync again.');
+for (const post of cms.posts) {
+  if (!['article', 'event', 'resource'].includes(post.kind) || !Number.isSafeInteger(post.id) || post.id < 1 || post.href !== `member-${post.kind}-${post.id}.html` || typeof post.body !== 'string' || typeof post.title !== 'string') throw new Error('Invalid WordPress post in snapshot.');
+  if (pages.includes(post.href)) throw new Error('Duplicate WordPress post URL.');
+  pages.push(post.href);
+}
+const cmsPosts = new Map(cms.posts.map(post => [post.href, post]));
+const pageSource = file => cmsPosts.has(file) ? postContent(cmsPosts.get(file)) : addContent(file, readFileSync(resolve(sourceDirectory, file), 'utf8'), cms.posts);
 const arrow = '<span class="arrow" aria-hidden="true">↗</span>';
 const panel = '<span class="control-panel" aria-hidden="true"><span class="control-panel-outline"></span><span class="control-panel-face"></span><span class="control-panel-fold"></span></span>';
-const link = (href, text, style = "") => `<a class="pill-link ${style}" href="${href}">${text}${arrow}</a>`;
+const link = (href, text, style = "") => `<a class="pill-link ${style}" href="${escapeHTML(href)}">${text}${arrow}</a>`;
 const routes = new Map(pages.map(file => [`euclid-${file === "index.html" ? "home.html" : file}`, file]));
 const titles = new Map(pages.map(file => {
-  const source = (file === "index.html" ? "<h1>Euclid UK</h1>" : readFileSync(resolve(sourceDirectory, file), "utf8"));
+  const source = (file === "index.html" ? "<h1>Euclid UK</h1>" : pageSource(file));
   const title = file === "index.html" ? "Euclid UK" : source.match(/<h1\b[^>]*>(.*?)<\/h1>/)?.[1] || (file === "press.html" ? "Latest news" : "For Scientists");
   return [file, title];
 }));
@@ -23,17 +36,17 @@ const navLink = (file, current) => `<a href="${file}"${file === current ? ' aria
 const inactivePages = new Set(["faqs.html"]);
 const comingSoonPages = new Set(["technology.html", "telescope.html", "big-data.html", "story.html"]);
 const searchEntries = pages.filter(file => !inactivePages.has(file)).map(file => {
-  const source = (file === "index.html" ? "<h1>Euclid UK</h1>" : readFileSync(resolve(sourceDirectory, file), "utf8"));
+  const source = (file === "index.html" ? "<h1>Euclid UK</h1>" : pageSource(file));
   const main = pageContent(file, source);
   const text = main.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
-  return { href: file, title: file === "press.html" ? "Latest news" : titles.get(file), text };
+  return { href: file, title: cmsPosts.has(file) ? cmsPosts.get(file).title : file === "press.html" ? "Latest news" : titles.get(file), text };
 });
-for (const [file, title] of [["q2release", "Galactic Centre Explorer"], ["euclid-image-gallery", "Image gallery"], ["euclid-orbit", "Euclid’s orbit"]]) {
+for (const [file, title] of [["q2release", "Galactic Centre Explorer"], ["euclid-orbit", "Euclid’s orbit"]]) {
   const source = readFileSync(resolve(sourceDirectory, `${file}.${file === "q2release" ? "source" : "main"}.html`), "utf8");
   searchEntries.push({ href: `${file}.html`, title, text: source.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() });
 }
-const searchMarkup = `<form role="search" aria-label="Search Euclid UK" class="site-search-form" id="site-search-panel" hidden><label class="visually-hidden" for="site-search-query">Search Euclid UK</label><input type="search" id="site-search-query" name="q" placeholder="Search" maxlength="120" autocomplete="off" aria-describedby="site-search-help"><span class="visually-hidden" id="site-search-help">Search Euclid UK. Press Escape to close.</span><button type="button" class="search-close" aria-label="Close search">${panel}<span aria-hidden="true">×</span></button></form>`;
 const searchSuggestions = `<section class="search-suggestions" aria-label="Search results" hidden><p class="search-status" role="status" aria-live="polite" aria-atomic="true"></p><ol class="search-results" hidden></ol></section>`;
+const searchMarkup = `<dialog class="site-search-dialog" id="site-search-panel" aria-labelledby="site-search-title"><button type="button" class="search-close" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div class="site-search-content"><h2 id="site-search-title">SEARCH THE UNIVERSE</h2><form role="search" aria-label="Search Euclid UK" class="site-search-form"><label class="visually-hidden" for="site-search-query">Search Euclid UK</label><input type="search" id="site-search-query" name="q" placeholder="Search news, events, resources..." maxlength="120" autocomplete="off" autofocus><button type="submit" class="search-submit" aria-label="Search Euclid UK"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="13" cy="13" r="9"/><path d="m20 20 8 8"/></svg></button></form>${searchSuggestions}</div></dialog>`;
 
 function relocate(markup) {
   return markup.replace(/(href|src)="([^"#?]+)([^\"]*)"/g, (match, attribute, path, suffix) => {
@@ -45,11 +58,14 @@ function relocate(markup) {
 const footer = relocate(readFileSync(resolve(sourceDirectory, "footer.html"), "utf8").match(/<footer\b[\s\S]*?<\/footer>/)[0]).replace(/<a href="faqs\.html">FAQs<\/a>/, "");
 const socialLinks = [...footer.match(/<nav class="site-footer-column site-footer-socials"[\s\S]*?<\/nav>/)[0].matchAll(/<a\b[\s\S]*?<\/a>/g)].map(([markup]) => markup.replace("<a ", '<a class="utility-social-link" ').replace(/<span>[\s\S]*?<\/span>/g, "").replace("<svg ", '<svg focusable="false" ')).join("");
 const socialNavigation = `<nav class="utility-socials" aria-label="Euclid UK social media">${socialLinks}</nav>`;
-const announcement = readFileSync(resolve(sourceDirectory, "announcement.html"), "utf8").trim();
 const themeToggle = readFileSync(resolve(sourceDirectory, "theme-toggle.html"), "utf8").trim();
 
-function navigation(current) {
-  const group = (file, label, sections) => `<div class="nav-group"><a href="${file}"${current === file ? ' aria-current="page"' : ''}>${label}</a><details><summary aria-label="${label} sections">Sections</summary><div class="nav-submenu">${sections.map(([id, text]) => `<a href="${file === "science.html" && id === "orbit" ? "euclid-orbit.html" : `${file}#${id}`}">${text}</a>`).join("")}</div></details></div>`;
+function navigation(current, compact = false) {
+  const group = (file, label, sections) => {
+    const links = `<div class="nav-submenu">${sections.map(([id, text]) => `<a href="${file === "science.html" && id === "orbit" ? "euclid-orbit.html" : `${file}#${id}`}">${text}</a>`).join("")}</div>`;
+    if (compact) return `<div class="nav-group"><details class="mobile-science-menu"><summary${current === file ? ' aria-current="page"' : ''}><span>${label}</span><svg class="menu-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>${links.replace('<div class="nav-submenu">', `<div class="nav-submenu"><a href="${file}">Science overview</a>`)}</details></div>`;
+    return `<div class="nav-group"><a href="${file}"${current === file ? ' aria-current="page"' : ''}>${label}</a><details><summary aria-label="${label} links">Links</summary>${links}</details></div>`;
+  };
   return `<nav aria-label="Website navigation" class="primary-nav">
     ${group("science.html", "The Science", [["story", "Story so far"], ["dark-matter", "Dark Matter"], ["dark-energy", "Dark Energy"], ["orbit", "Where is Euclid?"]])}
     <div class="nav-group"><a href="technology.html"${current === "technology.html" ? ' aria-current="page"' : ""}>The Tech</a></div>
@@ -107,40 +123,42 @@ function imageCardCarousel() {
   const images = [...releases].sort((a, b) => b.date.localeCompare(a.date));
   const escape = value => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
   return `<section class="section image-card-carousel" aria-labelledby="image-card-title" data-image-card-carousel>
-    <div class="section-heading"><h2 id="image-card-title">Here’s looking at Euclid</h2><div class="image-card-controls" hidden><button type="button" class="carousel-arrow image-card-arrow" data-image-card-direction="-1" aria-label="Previous images" aria-controls="euclid-image-cards" aria-disabled="true">${panel}<span aria-hidden="true">←</span></button><button type="button" class="carousel-arrow image-card-arrow" data-image-card-direction="1" aria-label="Next images" aria-controls="euclid-image-cards" aria-disabled="false">${panel}<span aria-hidden="true">→</span></button></div></div>
+    <div class="section-heading"><h2 id="image-card-title">Here’s looking at Euclid</h2></div>
     <ul class="image-card-track" id="euclid-image-cards" tabindex="0" aria-label="Euclid images, newest first">${images.map(image => `<li data-release-date="${image.date}"><figure><img src="${escape(image.thumbnail)}" srcset="${escape(image.thumbnail)} ${image.thumbnailWidth}w, ${escape(image.image)} ${image.width}w" sizes="(max-width: 45rem) 85vw, (max-width: 75rem) 44vw, 29vw" width="${image.width}" height="${image.height}" alt="${escape(image.alt)}" loading="lazy" decoding="async"><figcaption><h3>${escape(image.title)}</h3></figcaption></figure></li>`).join("")}</ul>
+    <div class="image-card-controls" hidden><button type="button" class="carousel-arrow image-card-arrow" data-image-card-direction="-1" aria-label="Previous images" aria-controls="euclid-image-cards" aria-disabled="true">${panel}<span aria-hidden="true">←</span></button><button type="button" class="carousel-arrow image-card-arrow" data-image-card-direction="1" aria-label="Next images" aria-controls="euclid-image-cards" aria-disabled="false">${panel}<span aria-hidden="true">→</span></button></div>
     <p class="image-card-introduction">Explore a gallery of our favourite images from the Euclid mission so far.</p>
-    <div class="image-card-footer"><p>Credit: ESA / Euclid / Euclid Consortium / NASA</p><a href="euclid-image-gallery.html">Explore all images <span aria-hidden="true">↗</span></a></div>
+    <div class="image-card-footer"><p>Credit: ESA / Euclid / Euclid Consortium / NASA</p></div>
 
     <p class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-image-card-status></p>
   </section>`;
 }
 
 function mediaPressReleases() {
-  const source = readFileSync(resolve(sourceDirectory, "press.html"), "utf8");
+  const source = pageSource("press.html");
   const cards = [...source.matchAll(/<article class="news-feature">([\s\S]*?)<\/article>/g)].flatMap(([, article]) => {
     const heading = article.match(/<h2><a href="([^"]+)">([\s\S]*?)<\/a><\/h2>/);
     if (!["dr1-foundation.html", "q1-release.html"].includes(heading[1])) return [];
     const image = article.match(/<img\b[^>]*>/)[0].replace(/ loading="lazy"/g, "").replace(/>$/, ' loading="lazy" decoding="async">');
     const metadata = article.match(/<p class="eyebrow">[\s\S]*?<\/p>/)[0];
     const embargo = article.match(/<p class="release-embargo">[\s\S]*?<\/p>/)?.[0] || "";
-    return [`<article class="news-story-card"><a href="${heading[1]}"><div class="news-story-image">${image}</div><div class="news-story-body">${metadata}<h3>${heading[2]}</h3>${embargo}<span class="news-story-action">Read more ${arrow}</span></div></a></article>`];
+    return [`<article class="news-story-card"><a href="${heading[1]}"><div class="news-story-image">${image}</div><div class="news-story-body">${metadata}<h3>${heading[2]}</h3>${embargo}<span class="news-story-action">Find out more ${arrow}</span></div></a></article>`];
   });
   return `<div class="media-release-grid">${cards.join("")}</div>`;
 }
 
 function newsCardCarousel() {
-  const source = readFileSync(resolve(sourceDirectory, "press.html"), "utf8");
+  const source = pageSource("press.html");
   const stories = [...source.matchAll(/<article class="news-feature">([\s\S]*?)<\/article>/g)].map(([, article]) => {
     const heading = article.match(/<h2><a href="([^"]+)">([\s\S]*?)<\/a><\/h2>/);
     const image = article.match(/<img\b[^>]*>/)[0].replace(/ loading="lazy"/g, "").replace(/>$/, ' loading="lazy" decoding="async">');
     const metadata = article.match(/<p class="eyebrow">[\s\S]*?<\/p>/)[0];
     const embargo = article.match(/<p class="release-embargo">[\s\S]*?<\/p>/)?.[0] || "";
-    return `<li><article class="news-story-card"><a href="${heading[1]}"><div class="news-story-image">${image}</div><div class="news-story-body">${metadata}<h3>${heading[2]}</h3>${embargo}<span class="news-story-action">Read more ${arrow}</span></div></a></article></li>`;
+    return `<li><article class="news-story-card"><a href="${heading[1]}"><div class="news-story-image">${image}</div><div class="news-story-body">${metadata}<h3>${heading[2]}</h3>${embargo}<span class="news-story-action">Find out more ${arrow}</span></div></a></article></li>`;
   });
   return `<section class="section stories" aria-labelledby="stories-title" data-news-card-carousel>
-    <div class="section-heading"><h2 id="stories-title">Latest news</h2><div class="news-card-navigation"><div class="news-card-controls" hidden><button type="button" class="carousel-arrow image-card-arrow" data-news-direction="-1" aria-label="Previous stories" aria-controls="home-news-cards" aria-disabled="true">${panel}<span aria-hidden="true">←</span></button><button type="button" class="carousel-arrow image-card-arrow" data-news-direction="1" aria-label="Next stories" aria-controls="home-news-cards" aria-disabled="false">${panel}<span aria-hidden="true">→</span></button></div></div></div>
-    <ul class="news-card-track" id="home-news-cards" aria-label="Latest news, newest first">${stories.join("")}</ul>
+    <div class="section-heading"><h2 id="stories-title">Latest stories from across the universe</h2></div>
+    <ul class="news-card-track" id="home-news-cards" aria-label="Latest stories from across the universe, newest first">${stories.join("")}</ul>
+    <div class="news-card-navigation"><div class="news-card-controls" hidden><button type="button" class="carousel-arrow image-card-arrow" data-news-direction="-1" aria-label="Previous stories" aria-controls="home-news-cards" aria-disabled="true">${panel}<span aria-hidden="true">←</span></button><button type="button" class="carousel-arrow image-card-arrow" data-news-direction="1" aria-label="Next stories" aria-controls="home-news-cards" aria-disabled="false">${panel}<span aria-hidden="true">→</span></button></div></div>
     <p class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-news-card-status></p>
   </section>`;
 }
@@ -171,9 +189,10 @@ function home() {
     <div class="hero-visuals" aria-hidden="true">${highlights.map((highlight, index) => `<div class="hero-visual${index === 0 ? " is-active" : ""}"><picture>${index === 0 ? '<source media="(max-width: 42rem)" srcset="images/euclid-gallery/m81-ngc3077-portrait.webp">' : ""}<img class="hero-image" src="${highlight.imageDirectory || "images/euclid-gallery"}/${highlight.image}" alt="" draggable="false" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy" fetchpriority="low"'}></picture>${highlight.stars ? (index === 0 ? releaseOverlay(false) + releaseOverlay(true) : m78Overlay) : ""}</div>`).join("")}</div>
     <div class="hero-stage">${highlights.map((highlight, index) => `<div class="hero-slide${index === 0 ? " is-active" : ""}" role="group" aria-roledescription="slide" aria-label="${index + 1} of ${highlights.length}: ${highlight.name}" data-slide-name="${highlight.name}"${highlight.title ? "" : " data-image-only"}${index ? " hidden inert" : ""}>
       <div class="hero-content${highlight.wideCopy ? " hero-content-wide" : ""}">${highlight.title ? `<p class="eyebrow tag">${highlight.tag}</p><h2 class="hero-title" id="hero-title-${index + 1}">${highlight.title}</h2><p class="hero-description">${highlight.description}</p><div class="hero-actions">${link(highlight.href, highlight.action, "coral")}${highlight.secondaryHref ? link(highlight.secondaryHref, highlight.secondaryAction, "blue") : ""}</div>` : ""}</div>
-      <p class="hero-caption">${highlight.caption}${highlight.stars ? '<span class="visually-hidden">. Decorative star glows added to the unchanged Euclid image.</span>' : ""}</p>
     </div>`).join("")}</div>
-    <div class="carousel-controls" hidden><div class="carousel-pagination" role="group" aria-label="Choose a slide">${highlights.map((highlight, index) => `<button type="button" class="carousel-page" data-slide="${index}" aria-label="Show slide ${index + 1}: ${highlight.name}" aria-current="${index === 0 ? "true" : "false"}"><span class="carousel-dot" aria-hidden="true"></span></button>`).join("")}</div><button type="button" class="carousel-arrow" data-carousel-direction="-1" aria-label="Previous slide">${panel}<span aria-hidden="true">←</span></button><button type="button" class="carousel-arrow" data-carousel-direction="1" aria-label="Next slide">${panel}<span aria-hidden="true">→</span></button><p class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-carousel-status></p></div>
+    <div class="hero-footer"><div class="hero-credits">${highlights.map((highlight, index) => `<p class="hero-caption" data-hero-caption="${index}"${index ? " hidden" : ""}>${highlight.caption}${highlight.stars ? '<span class="visually-hidden">. Decorative star glows added to the unchanged Euclid image.</span>' : ""}</p>`).join("")}</div>
+    <div class="carousel-controls" hidden><div class="carousel-pagination" role="group" aria-label="Choose a slide">${highlights.map((highlight, index) => `<button type="button" class="carousel-page" data-slide="${index}" aria-label="Show slide ${index + 1}: ${highlight.name}" aria-current="${index === 0 ? "true" : "false"}"><span class="carousel-dot" aria-hidden="true"></span></button>`).join("")}</div><div class="carousel-arrows"><button type="button" class="carousel-arrow" data-carousel-direction="-1" aria-label="Previous slide">${panel}<span aria-hidden="true">←</span></button><button type="button" class="carousel-arrow" data-carousel-direction="1" aria-label="Next slide">${panel}<span aria-hidden="true">→</span></button></div><p class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-carousel-status></p></div>
+    </div>
     <a class="hero-scroll-cue" href="#welcome" aria-label="Explore below"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></a>
     <noscript><nav class="carousel-fallback" aria-label="More Euclid highlights">${highlights.slice(1).map(highlight => `<a href="${highlight.href}">${highlight.name}</a>${highlight.secondaryHref ? `<a href="${highlight.secondaryHref}">${highlight.secondaryAction}</a>` : ""}`).join("")}</nav></noscript>
   </section>
@@ -185,31 +204,31 @@ function home() {
 
 const outputPages = new Map();
 for (const file of pages) {
-  const original = (file === "index.html" ? "<h1>Euclid UK</h1>" : readFileSync(resolve(sourceDirectory, file), "utf8"));
+  const original = (file === "index.html" ? "<h1>Euclid UK</h1>" : pageSource(file));
   const main = pageContent(file, original).replace(/(<a\b[^>]*class="pill-link[^\"]*"[^>]*>)([^<]*)(<span\b[^>]*>[\s\S]*?<\/span>)(<\/a>)/g, `$1${panel}<span class="panel-label">$2</span>$3$4`);
   const html = `<!doctype html>
 <html lang="en" data-theme="light" data-contrast="standard"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${file === "index.html" ? "Euclid UK" : `${titles.get(file)} — Euclid UK`}</title>
-<meta name="description" content="Explore the dark Universe with Euclid UK, the UK team working on the European Space Agency’s Euclid space telescope.">
+<meta name="description" content="${cmsPosts.has(file) ? escapeHTML(cmsPosts.get(file).summary) : 'Explore the dark Universe with Euclid UK, the UK team working on the European Space Agency’s Euclid space telescope.'}">
 <link rel="icon" type="image/x-icon" href="euclid-consortium-black-f414d4824370.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="euclid-consortium-black-f414d4824370.png">
 <link rel="apple-touch-icon" sizes="180x180" href="euclid-consortium-black-f414d4824370-touch.png">
 <script src="euclid-orbit-theme.js"></script>
 <link rel="stylesheet" href="css/euclid-footer.css"><link rel="stylesheet" href="${versionedAsset("style.css")}">
 <link rel="stylesheet" href="css/euclid-site-migration.css?v=20261007-1">
-${["science.html", "technology.html"].includes(file) ? `<link rel="stylesheet" href="${versionedAsset("mission-pages.css")}"><script src="${versionedAsset("mission-pages.js")}" defer></script>` : ""}
+${cmsPosts.has(file) ? `<link rel="stylesheet" href="${versionedAsset('cms.css')}">\n` : ''}${["science.html", "technology.html"].includes(file) ? `<link rel="stylesheet" href="${versionedAsset("mission-pages.css")}"><script src="${versionedAsset("mission-pages.js")}" defer></script>` : ""}
 ${file === "humans.html" ? `<link rel="stylesheet" href="${versionedAsset("people-galaxy.css")}"><script src="${versionedAsset("people-galaxy.js")}" defer></script>` : ""}
 <link rel="stylesheet" href="css/euclid-accessibility.css"><link rel="stylesheet" href="css/euclid-high-contrast.css"><link rel="stylesheet" href="${versionedAsset("contrast.css")}">
 <script src="${versionedAsset("site.js")}" defer></script><script src="euclid-accessibility.js" defer></script></head>
 <body class="euclid-site${file === "index.html" ? " home-hero-header" : ""}"><a class="skip-link" href="#main-content">Skip to content</a>
 <div class="site-masthead">
-<div class="utility-bar"><aside class="utility-announcement" aria-label="Euclid announcement"><div class="announcement-frames"><p class="announcement-message">${announcement}</p><div class="announcement-partners"><a href="https://www.gov.uk/government/case-studies/euclid"><img src="assets/site/partner-uksa-white.png" width="1763" height="492" alt="UK Space Agency"></a><a href="https://www.esa.int/missions/about-us/directorates/science/euclid"><img src="assets/site/partner-esa-white.png" width="1970" height="709" alt="European Space Agency (ESA)"></a></div></div></aside><div class="utility-controls">${socialNavigation}${themeToggle}</div><nav class="audience-tabs" aria-label="Audience navigation"><a class="audience-tab audience-tab-scientists" href="scientists.html"${file === "scientists.html" ? ' aria-current="page"' : ""}>For Scientists</a><a class="audience-tab audience-tab-media" href="media.html"${file === "media.html" ? ' aria-current="page"' : ""}>For Media</a><a class="audience-tab audience-tab-archive" href="https://eucliduk.github.io/">Previous website</a></nav></div>
-<header class="app-header"><a class="brand" href="index.html">${file === "index.html" ? heroLogo : `<img class="logo-light" src="${versionedAsset("logo-light.svg")}" alt="Euclid consortium UK" width="1477" height="644"><img class="logo-dark" src="${versionedAsset("logo-dark.svg")}" alt="Euclid consortium UK" width="1477" height="644">`}<span class="visually-hidden">Home</span></a><div class="header-tools"><details class="menu"><summary aria-label="Menu"><svg class="hamburger-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg><span class="menu-label">Menu</span></summary>${navigation(file)}</details><div class="desktop-navigation">${navigation(file)}</div>${searchMarkup}<button type="button" class="site-search-button" aria-label="Search" aria-expanded="false" aria-controls="site-search-panel" hidden>${panel}<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="13" cy="13" r="9"/><path d="m20 20 8 8"/></svg></button>${searchSuggestions}</div></header>
+<div class="utility-bar"><aside class="utility-announcement" aria-label="Mission partners"><div class="announcement-partners"><a href="https://www.gov.uk/government/case-studies/euclid"><img src="assets/site/partner-uksa-white.png" width="1763" height="492" alt="UK Space Agency"><span class="partner-name">UK Space Agency</span></a><a href="https://www.esa.int/missions/about-us/directorates/science/euclid"><img src="assets/site/partner-esa-white.png" width="1970" height="709" alt="European Space Agency (ESA)"><span class="partner-name">European Space Agency (ESA)</span></a></div></aside><div class="utility-controls">${socialNavigation}${themeToggle}</div><nav class="audience-tabs" aria-label="Audience navigation"><a class="audience-tab audience-tab-scientists" href="scientists.html"${file === "scientists.html" ? ' aria-current="page"' : ""}>For Scientists</a><a class="audience-tab audience-tab-media" href="media.html"${file === "media.html" ? ' aria-current="page"' : ""}>For Media</a><a class="audience-tab audience-tab-archive" href="https://eucliduk.github.io/">Previous website</a></nav></div>
+<header class="app-header"><a class="brand" href="index.html">${file === "index.html" ? heroLogo : `<img class="logo-light" src="${versionedAsset("logo-light.svg")}" alt="Euclid consortium UK" width="1477" height="644"><img class="logo-dark" src="${versionedAsset("logo-dark.svg")}" alt="Euclid consortium UK" width="1477" height="644">`}<span class="visually-hidden">Home</span></a><div class="header-tools"><details class="menu"><summary aria-label="Menu"><svg class="hamburger-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg><span class="menu-label">Menu</span></summary>${navigation(file, true)}</details><div class="desktop-navigation">${navigation(file)}</div>${searchMarkup}<button type="button" class="site-search-button" aria-label="Search" aria-expanded="false" aria-controls="site-search-panel" aria-haspopup="dialog" hidden>${panel}<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="13" cy="13" r="9"/><path d="m20 20 8 8"/></svg></button></div></header>
 </div><script type="application/json" id="site-search-index">${JSON.stringify(searchEntries).replace(/</g, "\\u003c")}</script><main id="main-content" tabindex="-1">${main}</main>
 ${footer}<button type="button" class="back-to-top" aria-label="Back to top" hidden>${panel}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></body></html>\n`;
   outputPages.set(file, html);
-  outputPages.set(`euclid-${file === "index.html" ? "home.html" : file}`, html);
+  if (!cmsPosts.has(file)) outputPages.set(`euclid-${file === "index.html" ? "home.html" : file}`, html);
 }
 outputPages.set("public.html", outputPages.get("science.html"));
 const mapRegions = JSON.parse(readFileSync(resolve(sourceDirectory, "dr1-map-regions.json"), "utf8"));
@@ -227,12 +246,10 @@ outputPages.set("dr1-data.html", readFileSync(resolve(sourceDirectory, "dr1-data
   .replace("{{north}}", mapPath(mapRegions.north))
   .replace("{{south}}", mapPath(mapRegions.south)));
 for (const [name, title, styles] of [
-  ["euclid-image-gallery", "Image gallery", ["css/euclid-image-gallery.css"]],
   ["euclid-orbit", "Where is Euclid?", ["css/euclid-orbit.css"]]
 ]) {
   let main = readFileSync(resolve(sourceDirectory, `${name}.main.html`), "utf8");
   if (name === "euclid-orbit") main = main.replace(/(<button[^>]*class="object-label[^>]*?)aria-label="([^"]+)"/g, "$1title=\"$2\"").replace(/(<button[^>]*id="survey-progress-toggle"[^>]*?)aria-label="[^"]+"/g, "$1aria-labelledby=\"survey-progress-title survey-progress-caption survey-progress-key\"").replace("<strong>Survey progress</strong>", '<strong id="survey-progress-title">Survey progress</strong>');
-  if (name === "euclid-image-gallery") main = main.replace('class="sensor-grid"', 'class="sensor-grid" role="group"');
   const extras = readFileSync(resolve(sourceDirectory, `${name}.extras.html`), "utf8");
   const scripts = readFileSync(resolve(sourceDirectory, `${name}.scripts.html`), "utf8");
   let document = outputPages.get("orbit.html");
@@ -241,22 +258,13 @@ for (const [name, title, styles] of [
   document = document.replace(/<main id="main-content"[^>]*>[\s\S]*?<\/main>/, `<main id="main-content" tabindex="-1">${main}</main>`);
   document = document.replace("</body>", `${extras}${scripts}</body>`);
   if (name === "euclid-orbit") document = document.replace('<html lang="en"', '<html class="orbit-document" lang="en"').replace('body class="euclid-site', 'body class="euclid-site orbit-page');
-  if (name === "euclid-image-gallery") document = document.replace('body class="euclid-site', 'body class="euclid-site gallery-site');
   outputPages.set(`${name}.html`, document);
 }
-let galacticExplorer = readFileSync(resolve(sourceDirectory, "q2release.source.html"), "utf8");
-galacticExplorer = galacticExplorer.replace(/<link rel="preconnect"[^>]*>\s*/g, "").replace(/<link\s+href="https:\/\/fonts\.googleapis\.com[^>]*>\s*/g, "");
-galacticExplorer = galacticExplorer.replace('<title>Galactic Centre Explorer</title>', '<title>Galactic Centre Explorer — Euclid UK</title>');
-galacticExplorer = galacticExplorer.replace('<body>', '<body class="galactic-page"><a class="skip-link" href="#viewer">Skip to image explorer</a>');
-galacticExplorer = galacticExplorer.replace('<main id="app">', '<main id="app"><h1 class="visually-hidden">Galactic Centre Explorer</h1>');
-galacticExplorer = galacticExplorer.replace('<link rel="stylesheet" href="styles.css?v=19" />', `<link rel="stylesheet" href="styles.css?v=19"><link rel="stylesheet" href="css/euclid-galactic-centre-theme.css?v=${createHash("sha256").update(readFileSync(resolve(root, "css/euclid-galactic-centre-theme.css"))).digest("hex").slice(0, 12)}">`);
-galacticExplorer = galacticExplorer.replace(/<section class="video-overlay"[^>]*>/, '<dialog class="video-overlay" id="astronomer-overlay" aria-labelledby="astronomer-title">').replace(/(<\/div>\s*)<\/section>(\s*<\/main>)/, "$1</dialog>$2");
-galacticExplorer = galacticExplorer.replace('class="video-dialog" role="dialog" aria-modal="true" aria-labelledby="astronomer-title"', 'class="video-dialog"');
-galacticExplorer = galacticExplorer.replace('class="video-playlist" role="list"', 'class="video-playlist" role="group"');
-galacticExplorer = galacticExplorer.replace('class="partner-logos" aria-label=', 'class="partner-logos" role="group" aria-label=').replace('class="distance-marker" aria-label="28,000 light-years from Earth"', 'class="distance-marker"');
-galacticExplorer = galacticExplorer.replace('src="viewer.js?v=35"', 'src="viewer.js?v=20261007-style"');
-galacticExplorer = galacticExplorer.replace(/(<button\b[^>]*class="(?:text-button|icon-button|mode-switch)[^>]*>)([\s\S]*?)(<\/button>)/g, `$1${panel}<span class="panel-label">$2</span>$3`);
-outputPages.set("q2release.html", galacticExplorer);
+// Preserve the published Q2 explorer and DR1 map byte-for-byte.
+// The unfinished sky viewer is deliberately excluded from this release.
+for (const file of ["q2release.html", "dr1-data.html"]) {
+  outputPages.set(file, readFileSync(resolve(root, file), "utf8"));
+}
 for (const file of pages) {
   outputPages.set(`experiments/jodrell-bank/${file}`, `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Euclid UK</title><meta http-equiv="refresh" content="0;url=../../${file}"><link rel="canonical" href="../../${file}"></head><body><p>Euclid UK has moved to its main website. <a href="../../${file}">Continue to Euclid UK</a>.</p></body></html>\n`);
 }
@@ -265,6 +273,7 @@ function comingSoonLabel(label) {
   return `<span class="coming-soon-label"><span class="coming-soon-original">${label}</span><span class="coming-soon-hover" aria-hidden="true">COMING SOON</span></span>`;
 }
 for (const [file, html] of outputPages) {
+  if (["q2release.html", "dr1-data.html"].includes(file)) continue;
   let output = html.replace(/<a\b([^>]*?)href="(?:technology\.html(?:#[^"]*)?|euclid-technology\.html(?:#[^"]*)?|science\.html#story|story\.html|euclid-story\.html)"([^>]*)>([\s\S]*?)<\/a>/g, (_, before, after, contents) => {
     let attributes = (before + after).replace(/\s+(?:title|aria-description)="[^"]*"/g, "");
     if (/class="/.test(attributes)) attributes = attributes.replace(/class="/, 'class="coming-soon-control ');
@@ -273,14 +282,51 @@ for (const [file, html] of outputPages) {
     return `<button type="button"${attributes} aria-disabled="true" aria-description="Coming soon">${label}</button>`;
   });
   output = output.replace(/<a\b[^>]*href="(?:science\.html#story|story\.html|euclid-story\.html)"[^>]*>/g, tag => tag.replace(/>$/, ' title="Coming soon" aria-description="Coming soon">'));
+  if (!file.startsWith("experiments/") && file !== "sky-viewer/orbit.html") {
+    const fontPrefix = file.startsWith("sky-viewer/") ? "../" : "";
+    output = output.replace(/<head\b[^>]*>/, `$&<link rel="preload" href="${fontPrefix}assets/fonts/anton-regular.woff2" as="font" type="font/woff2" crossorigin fetchpriority="high">`);
+  }
+  // Wide coloured buttons use compact horizontal arrows.
+  output = output.replace(/(<(a|button)\b[^>]*class="([^"]*\bpill-link\b[^"]*)"[^>]*>)([\s\S]*?)(<\/\2>)/g, (_, open, tag, classes, contents, close) => {
+    if (/(?:^|\s)(?:coral|blue)(?:\s|$)/.test(classes)) {
+      const horizontalArrow = '<span class="arrow" aria-hidden="true">→</span>';
+      contents = contents.includes('class="arrow"') ? contents.replace(/<span\b[^>]*class="arrow"[^>]*>[\s\S]*?<\/span>/g, horizontalArrow) : contents + horizontalArrow;
+    }
+    return `${open}${contents}${close}`;
+  });
+  // Use centred vector strokes rather than font-dependent arrow baselines.
+  output = output.replace(/(<span\b[^>]*aria-hidden="true"[^>]*>)([↗←→])(<\/span>)/g, (_, open, direction, close) => {
+    if (direction === "↗" && !open.includes('class="arrow"')) return `${open}${direction}${close}`;
+    const path = direction === "↗" ? "M6 18 18 6M6 6h12v12" : direction === "←" ? "M20 12H4m7-7-7 7 7 7" : "M4 12h16m-7-7 7 7-7 7";
+    return `${open}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${path}"/></svg>${close}`;
+  });
+  if (output.includes('class="site-footer')) {
+    const prefix = file.startsWith('sky-viewer/') ? '../' : '';
+    output = protectExternalMedia(output);
+    const privacyStyle = `<link rel="stylesheet" href="${prefix}${versionedAsset('privacy.css')}">`;
+    output = output.replace('<link rel="stylesheet" href="css/euclid-accessibility.css">', privacyStyle + '<link rel="stylesheet" href="css/euclid-accessibility.css">');
+    if (!output.includes('assets/site/privacy.css')) output = output.replace('</head>', privacyStyle + '</head>');
+    output = output.replace('</head>', `<script src="${prefix}${versionedAsset('privacy.js')}" defer></script></head>`);
+    output = output.replace('</body>', privacyControls(`${prefix}cookies.html`) + '</body>');
+  }
+  output = decoratePrivacyButtons(output);
   outputPages.set(file, output);
 }
 if (process.argv.includes("--write")) {
+  const destination = process.argv.find(argument => argument.startsWith('--out='))?.slice(6);
+  const outputDirectory = destination ? resolve(root, destination) : root;
+  const only = process.argv.find(argument => argument.startsWith("--only="))?.slice(7);
+  if (only && !outputPages.has(only)) throw new Error(`Unknown build output: ${only}`);
+  // Do not leave the retired gallery in a reused output or publishing folder.
+  if (!only) rmSync(resolve(outputDirectory, "euclid-image-gallery.html"), { force: true });
+  let written = 0;
   for (const [file, html] of outputPages) {
-    mkdirSync(dirname(resolve(root, file)), { recursive: true });
-    writeFileSync(resolve(root, file), html);
+    if (only && file !== only) continue;
+    mkdirSync(dirname(resolve(outputDirectory, file)), { recursive: true });
+    writeFileSync(resolve(outputDirectory, file), html);
+    written++;
   }
-  console.log(`Built ${outputPages.size} website pages and compatibility URLs.`);
+  console.log(`Built ${written} website pages and compatibility URLs.`);
 } else {
   console.log("*** Begin Patch");
   for (const [file, html] of outputPages) {

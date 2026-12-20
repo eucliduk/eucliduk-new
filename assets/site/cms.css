@@ -1,0 +1,21 @@
+.cms-post-header { overflow-wrap: anywhere; }
+.cms-post-header h1 { max-width: 36ch; font-size: clamp(2rem, 4vw, 4rem); line-height: 1.15; }
+.cms-post-header > p:first-child a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.cms-body { max-width: 75rem; font-size: 1.125rem; line-height: 1.7; overflow-wrap: anywhere; }
+.cms-body > * + * { margin-block-start: 1.25em; }
+.cms-body :is(h2, h3, h4) { line-height: 1.3; margin-block: 1.5em .65em; }
+.cms-body :is(ul, ol) { padding-inline-start: 1.5em; }
+.cms-body li + li { margin-block-start: .5em; }
+.cms-body :is(figure, blockquote) { margin-inline: 0; }
+.cms-body img { display: block; max-width: 100%; height: auto; }
+.cms-body figcaption { margin-block-start: .5em; font-size: 1rem; }
+.cms-body a { text-decoration: underline; text-underline-offset: .15em; }
+.cms-body a:focus-visible, .cms-table-scroll:focus-visible { outline: .2rem solid currentColor; outline-offset: .2rem; }
+.cms-body pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cms-body table { border-collapse: collapse; min-width: 30rem; width: 100%; overflow-wrap: normal; }
+.cms-body :is(th, td) { border: 1px solid currentColor; padding: .65em; text-align: start; }
+.cms-body caption { text-align: start; font-weight: bold; margin-block-end: .75em; }
+.cms-table-scroll { max-width: 100%; overflow-x: auto; }
+@media (forced-colors: active) {
+  .cms-body a { color: LinkText; }
+}

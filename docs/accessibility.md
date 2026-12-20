@@ -1,6 +1,195 @@
 # Accessibility requirements and release checklist
 
-Last updated: 12 November 2026.
+Last updated: 8 December 2026.
+
+## Prepared website release · 20 December 2026
+
+The release preserves the published Q2 explorer, DR1 map, DR1 viewer directory
+and their dedicated styles. Homepage DR1/Q2 links use dr1-data.html and
+q2release.html. The unfinished sky-viewer pages, assets and dependencies are
+excluded from the release. Newer remote ephemerides and the local case study
+are retained. The staged public artifact is 917 MB.
+
+Verified with Node 24.22.3, Playwright 1.56.1, Chromium 141.0.7390.37 and
+axe-core 4.14.0. All 14 CMS unit tests pass. The public WordPress import and
+build succeed (zero eligible posts). Homepage/fallback files are identical;
+JavaScript-disabled content and DR1 links work. Homepage reflow at 320 CSS pixels,
+200% text and WCAG text spacing passed in both themes and contrast choices.
+The staged Q2/DR1 map files were compared byte-for-byte with GitHub main.
+
+The complete accessibility entry point was run directly with Node because npm
+is unavailable. It completed 28 privacy/CMS scans, then stopped on the existing
+light/standard gold current-page Humans navigation contrast failure. This is
+not a passing full-suite result. Reviewed incomplete checks cover contrast over
+image/pseudo-element backgrounds and aria-controls targets in closed dialogs;
+these still need human review. Actual 400% browser zoom, browser font/colour
+preference overrides, screen-reader and speech-control release checks have not
+been completed for this candidate. No accessibility conformance claim is made.
+
+## Footer partner spacing · 8 December 2026
+
+Footer-only copies of the eight light/dark partner PNGs remove fully transparent
+outer padding, preserving every visible pixel and leaving the source artwork
+unchanged. Provenance is in `assets/site/footer-logos/README.md`. Visible-artwork
+gaps are now 3rem on desktop and 2.5rem between the mobile columns, with a 2rem
+row gap. External focus outlines, native links, accessible names and theme
+variants are retained.
+
+Chrome 158.0.8127.108 checks passed at eight widths from 320 to 1920 CSS pixels
+in each theme. Measured visible gaps match within one pixel on each row.
+Desktop/mobile screenshots were visually inspected; 320-pixel reflow with 200%
+text and WCAG spacing, forced-colour links, and the no-script fallback also
+passed. Results are in `.build/accessibility/footer-logo-spacing-visual`.
+The full accessibility entry point completed 62 privacy/CMS/DR1 scans before
+stopping on the existing light-theme gold current-page Humans navigation
+contrast failure. Its report is `.build/accessibility/footer-logo-spacing`.
+No failure was silenced. The release checklist and existing limitations below
+still apply; this is not a conformance or screen-reader compatibility claim.
+
+## Shared design, media and privacy · 8 December 2026
+
+Extended the homepage’s rounded buttons and contrasting lower edges across the
+shared cards, media/contact panels, membership guidance and scientist panels.
+The Science dropdown has matching corners. Latest News retains its original
+editorial story rows; only its “In the media” cards take the updated card style.
+Three verified Guardian, Telegraph and Daily Mail links were added to the nine
+existing articles. Publisher sources are recorded in
+`images/news/publishers/README.md`. Callum’s portrait crop now keeps his head
+visible in the card and profile preview.
+
+Primary navigation now uses a shared text-size value, including “The Tech”.
+The overlay audience buttons have the same layered background as the wide site
+buttons. At 906 × 694, tracing the previous 1.1 opening scale showed 23 CSS pixels
+of temporary horizontal overflow. The shared 400 ms fade/scale now starts at
+0.98; a comparison trace produced no horizontal overflow. Reduced-motion and
+forced-colour alternatives remain. Scrollbar space is reserved where supported.
+
+The homepage heading is now “Latest stories from across the universe”, displayed
+in uppercase Anton. Its arbitrary 20ch width limit was removed. It was checked
+on one line at 1920, 1440, 1280 and 906 CSS pixels and wrapping at 390/320 pixels,
+including enlarged/spaced text. `index.html` and `euclid-home.html` remain identical;
+the no-script homepage still exposes its headings, stories and science link.
+
+The shared site uses local storage for theme, contrast, motion and bookmarks.
+Its Vimeo embeds formerly loaded directly. Frame URLs are now removed at build
+time and restored only after explicit external-media opt-in. Rejection is the
+default, works without JavaScript, and is remembered for 180 days when storage
+is available. Footer Cookie settings opens a native modal to change or revoke
+the choice. Revocation unloads players; storage failures are explained in text.
+The inverted notice/dialog use shared layered buttons, and the notice has no top
+border. Footer preference links share formatting with a spaced vertical bar.
+
+A wider source review also found existing Google Analytics on `rssse.html`.
+That legacy exhibition page already has a separate analytics opt-in and rejection
+controls. Those were preserved; the new shared-site policy explicitly describes
+the distinction. This is a code review, not a new accessibility or live-host
+cookie audit of that legacy page. No analytics was added to the shared site.
+
+Checked on macOS 27.2.1 with Google Chrome 158.0.8127.108, Playwright 1.56.1 and
+axe-core 4.14.0. Focused checks completed 36 scans across nine changed pages,
+both themes and contrast choices, plus 320-pixel reflow, 200% text with WCAG text
+spacing, forced-colour card edges and no-script homepage content. There were no
+new failures; five light-theme current-page gold navigation contrast warnings
+remain documented standard-design limitations. Screenshots of the story rows,
+media cards, Callum at desktop/phone sizes, menu, final heading and cookie bar
+were visually reviewed under `.build/accessibility/shared-rounded-final`.
+
+New `scripts/check_privacy.mjs` checks blocked-before-consent requests, explicit
+allow/reject, reload persistence, revocation, native modal focus containment,
+Escape and focus return, expiry, unavailable storage, 320-pixel enlarged/spaced
+text and no-script provider links. Four privacy axe scans passed, including both
+themes and high-contrast notices. Keyboard focus on the inverted dialog was
+checked after keyboard navigation. Actual third-party players were replaced by
+network fixtures for consent tests; their accessibility was not established.
+
+The complete accessibility entry point was run with Node (npm is unavailable
+in this environment). It completed the privacy, CMS and DR1 checks (62 scans),
+then stopped on the existing standard light-theme gold “Humans of Euclid” menu
+contrast failure in the profile-popup check. Reports are in
+`.build/accessibility/shared-rounded-complete`. Targeted page runs completed
+news/resource/event/science checks before the separate existing homepage
+carousel credit-alignment assertion stopped their common follow-up. The Media
+page’s older expected count of three image links also disagrees with its current
+two links; it was not altered to make the suite pass. The full suite is not
+recorded as passing. Final privacy follow-ups are in
+`.build/accessibility/privacy-final`; they pass the privacy checks before the
+same carousel credit assertion. The new cookie-policy page separately passed
+four axe scans across both themes/contrast choices. The final footer check
+confirmed matching link formatting and .75rem spacing on each side of its
+separator; results and a screenshot are under
+`.build/accessibility/shared-rounded-final/heading-review.json` and
+`footer-preferences.png`.
+
+Incomplete axe results were reviewed: pseudo-element/gradient contrast and
+closed native dialogs’ `aria-controls` references still need manual review.
+Dialog IDs, keyboard opening, Escape and focus return were checked directly.
+Passing high-contrast checks is not a standard-design conformance result.
+Actual 400% browser zoom, browser font/colour overrides, screen readers, speech
+control and third-party media remain release-checklist items. No WCAG or
+assistive-technology compatibility claim is made from these automated results.
+
+## Member publishing preparation · 4 December 2026
+
+Connection follow-up: the owner supplied `euclidukdotorg.wordpress.com`. Its
+published-post API was verified readable, and Articles/Events/Resources categories
+were created through the signed-in WordPress dashboard and independently checked
+through the public API. The local import/build succeeds. There are currently zero
+member posts; the default Uncategorized Hello World post is excluded. Fourteen
+CMS tests passed again. The `--published` browser check completes with zero post
+scans, which is not evidence of real content accessibility. No production content
+or real Author publication/edit/deletion has been tested, no members were invited,
+and deployment remains pending a GitHub account with repository write access.
+The owner has authorized the CMS commit and push.
+WordPress's Coming soon status is unchanged. The earlier fixture and wider-audit
+results below still apply; no new conformance claim is made.
+
+Prepared a free WordPress.com content connection using Author accounts for direct
+member publication. The initial preparation preceded the account connection
+described above; no deployment has been completed. Editor instructions and the
+remaining setup steps are in
+[member-publishing.md](member-publishing.md).
+
+The importer, HTML cleaning, search-data escaping and public-artifact staging
+passed 14 automated tests. The CMS browser fixtures passed 24 axe scans in
+Chromium 141.0.7390.37 and Google Chrome 158.0.8127.108, using Playwright 1.56.1
+and axe-core 4.14.0 on macOS. The final Chrome follow-up is recorded under
+`.build/accessibility/cms`. Checks include each content type, both themes and
+contrast choices, keyboard skip-link/menu/filter operation, menu Escape/focus
+return, 320 CSS pixel reflow, 200% text with increased spacing, forced colours
+and JavaScript-disabled post/homepage content. Phone screenshots were visually
+reviewed; tables retain a separate keyboard-accessible horizontal scroll area.
+
+Reviewed incomplete checks remain manual-review items: colour contrast over
+background/pseudo-element layers and the closed mobile-menu dialog's
+`aria-controls` reference. The generated pages' dialog ID, keyboard opening,
+Escape closing and focus return were checked; this does not establish screen-
+reader support. Original decorative colours and the high-contrast alternative
+are preserved. Neither automated scans nor high-contrast results establish
+standard-version WCAG conformance.
+
+The required full `npm run check:accessibility` was run. With bundled Chromium
+141 it stopped on the existing sky image-to-audio timing assertion (about
+319–362 ms against a 100 ms limit). Targeted existing homepage/news/event/resource
+runs completed their page checks (20/4/4/4 scans), then failed on decoding four
+existing footer logos. A follow-up with installed Chrome 158 completed the
+20-page shared-site run and 166 scans, including the sky and CMS fixtures, with
+no failures in its main report. The overall command nevertheless exited 1:
+the interactive smoke check flagged `target-size` on the existing orbit timeline
+control `#time`. Reports are under `.build/accessibility/member-chrome158/`,
+including `interactives/report.json`. Those unrelated checks were not silenced
+or changed; the full suite is not recorded as passing.
+
+A public-file staging preflight produced a 919 MB artifact, below the GitHub
+Pages 1 GB site limit, excluding CMS settings/snapshots and development sources.
+Member images remain on WordPress. The ordinary unconfigured build was compared
+with its pre-change output and is unchanged apart from the shared-script version.
+
+Before rollout, verify a real WordPress Author's invitation, sign-in, editor,
+image upload, publication, update and deletion, then the live website import.
+Actual 400% browser zoom, browser font/colour overrides, screen readers, speech
+control, external media and the WordPress dashboard remain unverified. Follow
+the manual checklist below and record actual software/results. No account or
+editor accessibility claim is made from the website fixture tests.
 
 ## Release preparation · 12 November 2026
 
@@ -1933,3 +2122,620 @@ was corrected; the first pointer-focus assertion exposed OpenSeadragon's
 focus-visible canvas state, which was fixed before the passing run.
 No assistive-technology, actual 400% browser zoom or Safari conformance claim
 is implied; manual release checks and editorial image descriptions remain.
+
+
+## Sky viewer migration to eucliduk-new · 3 December 2026
+
+The complete active sky viewer is now in this repository. Its migration added
+88 source/support files (about 3.5 MB), including the DR1/Q2/Gaia viewer,
+constellation labels, adaptive controls/logos, sound/instrument assets,
+catalogue service, Aladin runtime and scoped image worker. Retired observatory
+code/data were excluded. Shared build/check/preview hooks were merged into
+this repository's existing scripts. Only the opt-in sky bridge was added to the
+shared orbit renderer; the repository's existing orbital and lunar datasets,
+shared styles, pages and other website edits were retained.
+
+The required targeted command passed in this checkout: 38 total checks, with
+36 viewer reports, 24 axe scans, zero violations and zero uncaught viewer
+errors, using Chrome 158.0.8127.89, Playwright 1.56.1 and axe-core 4.14.0.
+A separate WebKit 26.0 pass covered names, controls, guided orbit tour and
+object/coordinate search: six report entries, zero violations and zero uncaught
+errors. The standalone orbit page also loaded its model with the integration
+flag absent, an opaque canvas and no uncaught errors. Static generated-document
+references and all 88 transferred-file hashes were checked.
+
+The preview at http://127.0.0.1:51130/sky-viewer/index.html now serves this
+checkout. Migration reports are under .build/accessibility/dr1-sky and
+.build/accessibility/sky-migration-webkit. Existing manual release checks and
+standard-design contrast limitations still apply; these automated results do
+not establish conformance, installed-Safari or assistive-technology support.
+Q2 source-catalogue integration and public deployment of the prepared DR1
+catalogue service remain unresolved as documented in docs/dr1-sky-viewer.md.
+
+## Sky viewer audio removed · 4 December 2026
+
+At the owner's request, removed the sky viewer's Listen/player/drift/volume
+controls, focus circle and note animations, audio controller and instrument
+modules, instrument sample files, sound-only source catalogue service and its
+local preview/build wiring. Removed the playback guidance and credits for those
+unused samples. Shared name search, constellations/names, survey imagery, orbit
+and tour controls, browser zoom, themes, contrast preferences and text fallback
+remain available. A recoverable copy of the removed implementation is stored
+locally under `.build/sky-audio-removal-before.zip`; it is not a public artifact.
+
+The required targeted `npm run check:accessibility` passed with
+`EUCLID_SITE_PAGE=sky-viewer/index.html`, using Chrome 158.0.8127.108,
+Playwright 1.56.1 and axe-core 4.14.0 on macOS. The viewer report contains 32
+checks, including 21 axe scans, zero violations and zero uncaught errors; the
+parent report contains 34 entries. Reports and screenshots are under
+`.build/accessibility/sky-no-audio/`. Remaining checks exercise keyboard/focus,
+search, names, tour and orbit interaction, touch/trackpad zoom, reflow, enlarged
+text, forced colours, no-script content and failure handling. New assertions
+verify that audio UI/controller state is absent, no audio context is created,
+and no sound modules, instrument samples or playback-catalogue requests occur.
+Obsolete playback-specific tests were removed with the requested feature.
+
+Reviewed incomplete results are colour-contrast checks over imagery; they still
+need human assessment. Actual 400% browser zoom, installed Safari, physical
+devices, screen readers and speech control have not been newly verified. No WCAG
+conformance claim is made. The change is local and separate from the CMS commit.
+
+
+## Full-screen live search · 6 December 2026
+
+Shared search now opens a native full-screen modal, headed “SEARCH THE
+UNIVERSE” in smaller, centred type. Live results appear beneath the rounded
+search bar after a short typing pause. Standard light mode uses 95% opaque
+#bbd8f2 with #293740 text; dark mode uses 95% opaque #0e0a18 with cream text.
+Only the background is translucent. Increased-contrast preferences and the
+footer-linked high-contrast version use opaque backgrounds; forced colours
+retain system colours. Queries persist when the overlay closes.
+
+The modal makes the page behind it inert, contains keyboard focus, closes
+with Escape or the named close button, and returns focus to Search. Checks
+cover live results without submission, empty/no-result queries, focus wrapping,
+viewport coverage, opacity, theme colours and result placement. Chromium
+141.0.7390.37 completed 20 homepage scans, including all four search combinations
+with zero search violations. Reflow checks passed at 320 CSS pixels with 200%
+text and WCAG text spacing. Desktop/phone screenshots in both themes were
+reviewed; direct forced-colour checks passed. The JavaScript-disabled homepage
+and identical euclid-home.html fallback were also checked.
+
+The overall check command did not pass: its later homepage image-decoding check
+fails on three existing footer logos (EC_logos_official_white_with_text.png,
+ESA_logo_2020_Deep.png and ESA_logo_2020_White.png). This failure was retained.
+Results and screenshots are in .build/accessibility/search-overlay-final.
+Axe’s incomplete search contrast checks were reviewed: the translucent standard
+surface depends on the page beneath it; screenshot review covered the homepage,
+and the high-contrast versions had no incomplete search checks. This is not a
+conformance claim. Actual browser zoom, screen readers, speech control and
+native Safari remain outstanding manual release checks.
+
+
+### Search fade-in and result type · 6 December 2026
+
+Search now fades in over 350 ms on each opening. The animation changes opacity
+only, ending with the existing 95% background opacity and fully opaque text.
+Reduced motion and forced colours skip the animation. Search result links use
+Anton at its regular weight; descriptions retain Space Grotesk.
+
+Browser checks verify the animation's start, midpoint and completed opacity,
+repeat opening in both themes, instant display for reduced motion/forced
+colours, and the result heading font. The earlier search interaction and reflow
+checks remain in place. The unrelated footer-logo decoding failure described
+above remains unresolved. These checks do not establish assistive-technology
+compatibility or WCAG conformance.
+
+
+### Matched reference motion and final search styling · 6 December 2026
+
+The earlier 350 ms fade has been replaced with the reference website's actual
+400 ms `ease` transitions: opacity 0 to 1 and scale 1.1 to 1 on opening, reversed
+on closing. The native dialog stays modal until closing finishes, then restores
+focus. Reduced-motion and forced-colour modes remain instant. Both opening and
+closing transitions are sampled in the browser, including their timing, scale,
+intermediate opacity and final focus return.
+
+The latest light overlay uses the homepage's near-white #f2f2f2 at 95% opacity
+with #293740 text. Dark mode retains #0e0a18 at 95% opacity. The visible help line
+has been removed. Anton headings, including result titles and explorer headings,
+are uppercase; a direct browser check covered 24 shared/explorer pages at phone
+width. The header search icon retains its original spacecraft decoration. Pointer
+hover adds no rectangular outline or fill; keyboard focus uses a three-pixel
+underline. Close and submit icons gain no hover border. Equivalent cream hover
+fills were removed from the explorer controls without removing their decoration.
+These preferences are recorded in AGENTS.md.
+
+The homepage search/keyboard/theme/reflow checks continue to reach the same
+unrelated footer-logo image-decoding failure documented above. No failures were
+suppressed. Screen-reader, speech-control and actual browser-zoom checks remain
+outstanding; this is not a conformance claim.
+
+
+The final search bar colour now matches the overlay heading: #293740 with
+near-white input text/icons in standard light mode, and #f2ead9 with dark purple
+input text/icons in standard dark mode. High-contrast and forced-colour versions
+retain their own readable surfaces and borders. Regression checks compare the
+bar background to the heading's computed colour in both standard themes.
+
+
+## Button shapes, icon consistency and Anton loading · 6 December 2026
+
+Wide yellow and light-blue call-to-action buttons now use the reference image's
+spacecraft-body silhouette, refined to a rectangular top and sides with diagonal
+lower corners and a flat lower edge. Only decorative layers are clipped. Labels, links, focus indicators
+and their native hit areas remain unrestricted; text wraps next to the icon.
+The compact search, carousel and back-to-top buttons retain their existing
+silhouettes. Earlier icon alignment changes were adjusted visually: icons sit
+centrally in the visible face, excluding the shallow lower detail. Link and
+carousel arrows now use symmetric SVG strokes instead of font glyph baselines.
+All magnifiers and arrows share the back-to-top arrow's visible stroke thickness,
+using non-scaling SVG strokes with a relative size that follows enlarged text.
+
+The image-strip and news-carousel controls now follow their item lists in both
+source and visual order. They sit below the cards, aligned with the page gutter.
+The Explore all images link and the gallery page were removed; media/story
+links, the site search index and interactive checks were updated. Rebuilding into
+an existing output folder also removes the retired page. Its source material is
+retained in data/site and is not included in the publishing artifact.
+
+Anton is now preloaded as a local WOFF2 font (57,424 bytes, down from 170,812
+bytes) with identical character coverage. The font uses font-display: block to
+avoid the initial fallback-font flash. The browser can still show fallback text
+if the font fails or remains unavailable beyond its block period. No JavaScript
+hides the page. Preloads cover shared pages, the Galactic Centre explorer and
+private viewers using Anton; browser font overrides remain available.
+
+Chromium 141.0.7390.37 checks covered font loading on four page types; icon
+centres and matching visible strokes; controls below the cards; 44-pixel icon
+targets; both themes at desktop and 320 CSS pixels; doubled text and WCAG text
+spacing; gallery URL returning 404; and the JavaScript-disabled homepage strip.
+The homepage and euclid-home.html remain identical. Yellow/blue button screenshots
+were visually reviewed at desktop and phone widths. Reports and screenshots are
+under .build/accessibility/button-alignment, final-button-font-carousel and
+euclid-body-buttons. The overall checker still stops at the previously documented
+footer-logo image-decoding failure. Incomplete contrast findings and actual
+browser zoom, screen-reader, speech-control and Safari testing remain manual
+release work; no conformance claim is made.
+
+
+Wide yellow/light-blue buttons now use labels without decorative arrow icons.
+The compact carousel and back-to-top arrows remain functional controls. Generated
+markup removes the decorative spans, preserving each native link/button label,
+destination and focus treatment; the no-script homepage is rebuilt identically.
+
+
+The wide-button arrows were subsequently restored as smaller horizontal right
+arrows (1.25rem icon boxes). Their non-scaling strokes retain the same visible
+line thickness as the other page arrows. Arrows are decorative and hidden from
+assistive technology; visible button labels and destinations are unchanged.
+
+
+Wide coloured buttons now highlight their existing shaped face on hover and
+keyboard focus, with no text underline. Standard themes lighten their own colour;
+high-contrast themes invert the surface/text and retain a shaped border. Forced
+colours use Highlight/HighlightText. Keyboard outlines remain visible, and the
+short background-colour transition is disabled by reduced-motion preferences.
+No rectangular background is added outside the button silhouette.
+
+
+The wide-button hover/focus highlight now swaps its face and text colours for a
+stronger response. A matching shaped border keeps dark inverted buttons visible
+against dark sections. The swap is instant to avoid low-contrast intermediate
+colours. High-contrast inversion and forced-colour system highlights are retained;
+labels remain free of underlines and keyboard focus outlines stay available.
+News-card actions also now read “Find out more”, with their arrow kept beside the
+text using a wrapping-compatible inline flex layout.
+
+
+## Current-page menu text · 6 December 2026
+
+The current primary-menu link now uses the existing gold menu accent in standard
+light/dark themes, without an underline or added background. Both desktop and
+mobile navigation retain aria-current="page". High contrast uses blue (#005a9c)
+on white and yellow (#ffe060) on black; forced colours use the system Highlight
+text colour. The existing standard light-theme gold contrast limitation applies;
+a passing high-contrast check does not establish standard-theme conformance.
+
+
+## Full-screen mobile menu matched to search · 6 December 2026
+
+Mobile navigation now covers the full viewport, including the masthead. It uses
+the same 400 ms ease opacity/scale transitions and 95% themed surface as search.
+The menu remains a native modal through its closing transition; the page behind
+it stays inert and its trigger regains focus afterward. Escape collapses an open
+submenu before closing navigation. A desktop breakpoint change immediately
+closes and restores the mobile navigation. Reduced motion and forced colours
+skip both opening and closing animations. High contrast/increased contrast use
+opaque readable surfaces; no pointer-hover box was added to Close.
+
+Chromium 141.0.7390.37 checks sampled both overlays' opening/closing animation
+endpoints, midpoint, duration and easing. Direct menu checks passed for full-screen
+bounds, initial focus, forward/backward focus wrapping, inert background, submenu
+Escape, focus return, both themes/contrast versions, 320 CSS pixel reflow with
+200% text/WCAG spacing, forced colours and desktop resize cleanup. Standard light
+and dark phone screenshots were reviewed. The main checker completed the shared
+homepage checks before reaching the existing footer-logo decoding error; it was
+not suppressed. Reports are in .build/accessibility/mobile-fullscreen-menu.
+Screen readers, speech control, native Safari and actual browser zoom remain
+outstanding manual release checks; these results do not establish conformance.
+
+
+### Opaque menu, Science dropdown and static logos · 6 December 2026
+
+The mobile menu surface is now fully opaque. Its native Science disclosure uses
+“The Science” as the visible toggle, followed by a Science overview link and
+its subsections. There is no extra Sections row. Submenu text is 1.125rem, with
+44px minimum target heights. Enter/Space toggles the dropdown; Escape collapses
+it before closing the full menu. The compact no-script menu uses the same native
+disclosure. X controls have no focus ring or underline; keyboard focus instead
+thickens the cross itself. Existing search/menu motion remains reduced-motion
+and forced-colour aware.
+
+The desktop black utility bar now keeps its two partner logos visible with no
+rotating announcement, timer or text. Linked partner names replace the white
+logo images in forced colours. The compact mobile bar retains its prior layout.
+The shared homepage fallback was rebuilt identically. Chromium
+141.0.7390.37 direct checks passed for both menu themes, opacity, native dropdown,
+smaller submenu type/target sizes, two-stage Escape, focus styling and enlarged
+text/spacing at 320 CSS pixels. The updated shared checker still reaches the
+previously documented footer-logo decoding failure. Results/screenshots are in
+.build/accessibility/menu-science-static-logos. Actual Safari, browser zoom and
+assistive-technology checks remain on the manual release checklist.
+
+
+The mobile submenu was increased to 1.25rem (20px at the default root size), still
+smaller than its main menu labels. Per the subsequent explicit design request,
+menu/search X controls now match the original search X (2rem SVG, 1.5 stroke)
+and do not change on hover, focus or activation. No rings, underlines or heavier
+crosses are applied. Their accessible names, keyboard operation, modal focus
+containment, Escape and focus return remain. This requested exception removes
+the X controls' visible keyboard-focus indicator and is an accessibility
+limitation; earlier focus-weight/underline descriptions are superseded.
+
+
+## Stationary logo in the mobile overlay · 6 December 2026
+
+The mobile menu includes the shared Euclid Consortium home link and artwork,
+aligned to the masthead logo's measured position and size. Its theme-appropriate
+artwork remains fully visible and stationary during opening and closing. The
+opaque background and menu content use separate animated layers; the native
+dialog itself and logo do not fade or scale. Menu links begin beneath the logo.
+The logo home link remains in the modal's keyboard focus order, and initial focus
+still goes to Close. Positioning updates on viewport/header size changes.
+
+Chromium 141.0.7390.37 direct checks sampled opening at 0/200/400 ms and confirmed
+constant logo position, opacity and scale while menu content animates. Separate
+checks covered 320/390/768 CSS pixels, both themes/contrast versions, matching
+masthead geometry, single visible artwork, keyboard access to the logo home link,
+animated closing and 200% text/WCAG spacing reflow. Screenshots are under
+.build/accessibility/menu-logo. The X remains unchanged in all interaction states
+as explicitly requested; the previously documented focus-indicator exception
+continues to apply. Actual Safari, screen-reader, speech-control and real browser
+zoom checks remain manual release items.
+
+
+The menu logo now adopts the underlying masthead logo colour immediately when
+closing begins, rather than waiting for the 400 ms panel transition to finish.
+Its position and opacity remain unchanged; no logo colour transition is added.
+The overlay-motion check verifies the closing-frame colour matches the masthead.
+
+
+The standard light-mode homepage logo and its menu counterpart now use black,
+matching the black artwork used on other pages. The existing vector geometry,
+position and size are preserved; dark mode retains cream. High-contrast and
+forced-colour versions retain their readable theme/system treatments. The black
+logo over homepage imagery is a requested standard-design contrast limitation
+and needs manual review; it is not a standard-version conformance result.
+
+
+Correction to the preceding logo entry: the homepage masthead remains cream in
+both standard themes. Black applies only inside the open light-mode menu overlay;
+its logo returns to cream immediately when closing starts. High-contrast and
+forced-colour treatments remain unchanged.
+
+
+Mobile menu audience links now form a left-aligned vertical stack with rounded
+corners. Their source/focus order, labels, destinations and 44px minimum target
+heights are retained. The compact no-script menu uses the same layout; desktop
+utility-bar tabs retain their existing arrangement.
+
+
+The three mobile audience buttons now appear in a row: For Scientists, For Media
+and Previous website. A responsive grid reflows them when enlarged text needs
+more space. Standard .35rem corners and 44px minimum target heights remain.
+Hover/focus swaps each button's text/background colours without an underline;
+a same-colour border preserves the shape on dark surfaces. High-contrast and
+forced-colour states retain readable colour pairs and keyboard focus indicators.
+
+
+## Shared menu breakpoint and lower mobile carousel · 6 December 2026
+
+Audience navigation now moves into the mobile menu at the same 75rem breakpoint
+as primary navigation. The intermediate 45–75rem layout no longer leaves those
+buttons wrapped under the black utility bar. One navigation node moves between
+the two locations, preserving link semantics and focus order. In the overlay,
+a flexible content column places the audience buttons at the bottom when there
+is room; expanded submenus or enlarged text increase its height and scroll in
+normal flow instead of overlapping navigation.
+
+Mobile hero text, buttons and captions now align toward the bottom of the image,
+using an eight-rem lower reserve for slide controls. Each slide's content aligns
+at its lower edge; desktop placement is unchanged. Text can still wrap and make
+the banner taller on short screens rather than being clipped.
+
+Chromium 141.0.7390.37 direct checks passed across 320, 390, 720, 721, 768, 934,
+1100, 1200, 1201 and 1440 CSS pixels for shared breakpoints, no duplicated links,
+no second audience row, bottom overlay placement and desktop resize cleanup.
+Every hero slide was checked at 390×844, 375×812 and 320×700 for header/control
+separation, lower placement and reflow; doubled text and WCAG spacing also fit.
+Screenshots are under .build/accessibility/menu-breakpoint-bottom and
+mobile-hero-lower. The short 320×700 banner may extend below the viewport to keep
+all copy and controls readable. Actual Safari/assistive-technology/browser-zoom
+verification remains on the manual release checklist.
+
+
+## Shared hero alignment and credit row · 6 December 2026
+
+The prior mobile-only bottom alignment is superseded by one responsive vertical
+start for hero copy across desktop, tablet and phone widths at a given viewport
+height. The masthead no longer inherits an obsolete fixed minimum height at
+intermediate sizes; its content and flexible padding determine its height.
+Copy remains clear of the header, can wrap and can make short banners taller.
+
+Active-image credits now sit in the same footer band as the carousel dots and
+arrows, aligned exactly with the copy's left edge. They have no background or
+extra inset. On phones, dots and arrows occupy a compact right-hand column while
+credits wrap at the left; primary targets remain at least 44 CSS pixels. Enlarged
+text can wrap the footer rather than overflowing. The credit changes with the
+active image, and reserved space prevents controls moving for longer credits.
+Inactive credits remain hidden visually and from assistive technology. Credits
+are not live-announced. The obsolete Cosmic Web Visualisation/Simulation sentence
+was removed from the shared footer and remaining matching HTML footers/sources;
+the ESA/Euclid image credit, copyright and contrast link are retained.
+
+Chromium 141.0.7390.37 direct checks passed for a common copy start at widths
+1440/1200/934/768/390/375/320 with viewport heights 1000/844/812/720, stable controls
+through all four slides, one correct visible credit, matching text/credit left
+edges and vertical alignment with controls. Checks also covered typical opening
+screen sizes, doubled text/WCAG spacing, both themes/contrast versions, forced
+colours and JavaScript-disabled fallback/parity. Standard screenshots were
+reviewed under .build/accessibility/hero-shared-credits. The main checker again
+completed the shared homepage checks before the existing footer-logo decoding
+failure (.build/accessibility/hero-shared-credits-final). Transparent credits over
+imagery retain manual contrast-review needs; high contrast uses its own readable
+text colour. Actual Safari, assistive technology and browser zoom remain manual
+release checks. These results do not establish conformance.
+
+
+## Rounded homepage actions, news accents and sky search · 6 December 2026
+
+Homepage coloured calls to action now use rounded decorative rectangles with
+the contrasting lower strip retained; compact icon controls keep their silhouette.
+News article cards use the same lower-strip treatment and rounded corners. Text,
+links and focus outlines remain outside decorative clipping. High contrast and
+forced colours retain a readable card outline and lower edge.
+
+The sky viewer's object/coordinate search now uses the shared full-screen native
+dialog style, themed 95% surface, centred heading and 400ms fade/scale transitions.
+It keeps the explicit “Enter an object's name or RA and DEC” label/placeholder.
+Focus remains within the modal, Escape and X close it, focus returns to Search,
+and reduced motion/forced colours skip transitions. Successful searches reveal
+the updated sky; errors preserve the query and view. The existing documented
+X-control focus-indicator exception still applies.
+
+Focused checks passed in Chromium 141.0.7390.37 and WebKit 26.0: keyboard opening,
+Tab wrapping, Escape/focus return, coordinate and name lookup fixtures, mirrors,
+errors/stale responses, both themes/contrast choices, forced colours/reduced
+motion, 320px reflow, doubled text and WCAG spacing. Homepage fallback parity
+and a JavaScript-disabled 320px preview passed. Screenshots/reports are in
+`.build/accessibility/rounded-home-search`. A live Chromium check confirmed the
+homepage Q2 deep link and a subsequent coordinate search in the actual viewer.
+
+The required checker completed homepage links, both themes/contrast versions,
+keyboard/menu, narrow layout and text checks, then stopped on the existing footer
+logo image decoding error at `scripts/check_accessibility.mjs:1172`; the suite
+has not passed in full. Actual 400% browser zoom, browser preference overrides,
+physical Safari, screen readers and speech control remain manual release checks.
+These automated results do not establish accessibility conformance.
+
+The focused Chromium axe scan of the search dialog reported zero violations and
+zero incomplete checks in light/dark and standard/high-contrast combinations.
+The underlying sky engine was isolated for that modal scan; actual viewer
+initialisation and coordinate movement were verified separately against live data.
+
+
+## Viewer bookmarks, monochrome overlays and matching icons · 6 December 2026
+
+The DR1 search overlay is fully opaque black with white headings/status and a
+white search field with black text. Its object/coordinate label and placeholder
+are retained. This supersedes the viewer's earlier themed 95% search surface;
+the shared website search is unchanged. The viewer menu now fills the viewport,
+with the same 400ms fade/scale pattern as the shared mobile menu, an unanimated
+logo, labelled Anton controls and the same X. It keeps the native modal open
+through exit, traps Tab, closes with Escape and restores its trigger. Tour and
+orbit actions wait for/use the menu close path. Forced colours and reduced motion
+skip animation. The documented no-focus-effect X exception remains in place.
+
+Bookmarks use a separate native modal with a labelled required name field,
+text validation/storage feedback, and keyboard-accessible open/remove controls.
+Saved views retain exact centre and zoom in local browser storage, not a remote
+account. Empty/error states have plain text. Save/removal failures preserve saved
+records and input. Names use textContent; removal places focus on another record
+or the name field. The cream/purple bookmark is immediately right of the hamburger;
+both visible symbols match the search control height while retaining >=44px targets.
+
+Focused Playwright 1.56.1 checks passed in Chromium 141.0.7390.37 and WebKit 26.0:
+save/restore/remove, reload persistence, storage failure, literal bookmark names,
+focus containment/return, search resolution/failure/cancellation, both themes and
+contrast choices, forced colours/reduced motion, 320px reflow, 200% text/WCAG
+spacing, and symbol height/top alignment at 1440/768/320px. Reviewed screenshots
+include desktop overlays and narrow enlarged-text layouts. Thirty settled-overlay
+axe-core 4.14.0 scans had zero violations and zero incomplete results. Reports and
+screenshots are in `.build/accessibility/viewer-bookmarks-menu`.
+
+The required live viewer run completed its 33 report items with no script errors,
+including bookmark/search, orbit/tour, imagery, reflow and failure checks. It then
+stopped at the existing footer-logo decoding error at
+`scripts/check_accessibility.mjs:1172`. The separate required homepage run reached
+the same existing failure after its shared page checks. Neither command is a
+full-suite pass. Live-viewer incomplete results were reviewed: menu contrast was
+flagged during transitions (settled white-on-black controls passed separately);
+closed native-dialog aria-controls targets exist but remain an assistive-technology
+manual check. Information-panel/orbit/tour/constellation-label contrast over complex
+backgrounds remains under the existing manual-review limitations. Source reports
+are in `.build/accessibility/viewer-bookmarks-live`.
+
+Actual 400% browser zoom, visitor font/colour overrides, native Safari, screen
+readers and speech control remain manual release checks. No conformance or
+screen-reader compatibility claim is made from these automated results.
+
+
+Icon sizing reversal · 6 December 2026: restored the original compact hamburger
+path and 24×24 SVG view boxes, removed the enlarged-glyph sizing rules, and kept
+the cream/purple bookmark beside the menu. Functional targets remain at least
+44px. Chromium 141.0.7390.37 and WebKit 26.0 checks passed for restored sizes and
+320/768/1440px reflow, including doubled text and spacing. The required checker
+completed homepage checks and then stopped on the existing footer-logo decode
+error at line 1172. Reports/screenshots: `.build/accessibility/restored-viewer-icons`.
+The previous enlarged-symbol height requirement is superseded by this reversal.
+
+
+Viewer search opacity · 6 December 2026: the standard viewer search now matches
+shared search’s 95% background opacity, using black with white text and a white
+input. Text/input stay opaque. High contrast and increased-contrast preferences
+retain a solid black surface; forced colours retain system colours. Chromium
+141.0.7390.37 and WebKit 26.0 computed-style checks passed in both themes and
+contrast choices. The required homepage regression again completed its page
+checks, then stopped at the existing footer-logo decoding error at line 1172;
+output: `.build/accessibility/viewer-search-opacity`. Earlier manual release
+limitations remain.
+
+
+Bookmark opacity · 6 December 2026: matched the search surface at 95% black
+background opacity, keeping the text/controls opaque and preserving solid
+increased/high-contrast and system forced-colour surfaces. Chromium
+141.0.7390.37 and WebKit 26.0 style checks passed for both overlays in both
+themes/contrast choices and the user contrast preferences. The required homepage
+checks completed before the existing footer-logo decode error at line 1172;
+output: `.build/accessibility/bookmark-opacity`. Manual release limitations
+remain as recorded above.
+
+
+## Bookmark cards and clipped sky previews · 6 December 2026
+
+Saved views now use a responsive CSS grid with the homepage image-card appearance:
+3:2 crops, .5rem corners and uppercase white Anton names over a bottom gradient.
+Coordinates stay visible outside the crop and are associated with Open through
+aria-describedby. Preview images have empty alt text because their bookmark name
+and coordinates provide the text equivalent. Open and Remove remain separate
+native buttons; no ARIA grid keyboard model is imposed on the layout. Focus rings
+are outside decorative clipping. Text can wrap and expand cards. High/increased
+contrast uses solid captions; forced colours use system colours. Reduced motion
+removes the hover lift. The overlay retains its 95% background opacity.
+
+A next-frame canvas capture creates a small 384×256 local JPEG without the viewer
+controls. Only validated JPEG data URLs are displayed. Existing coordinate-only
+bookmarks remain usable with a plain placeholder. Failed capture or image quota
+falls back to saving coordinates, preserving other records; a text status explains
+missing previews. Closing during a pending save cancels that save. Stored names
+continue to use textContent, and removing a record preserves useful focus.
+
+Playwright 1.56.1 checks passed in Chromium 141.0.7390.37 and WebKit 26.0 for
+three-column desktop/one-column mobile grids, 320px layout with doubled text and
+WCAG spacing, clipped crop dimensions/colour samples, image persistence, older
+records, exact position/zoom restoration, keyboard focus, storage failure/fallback
+and cancellation while awaiting capture. Live previews from Abell 3128, a southern
+DR1 field and the Q2 Galactic Bulge were visually reviewed; each thumbnail contains
+actual rendered imagery. Reports and screenshots: `.build/accessibility/bookmark-grid`.
+
+Thirty focused axe-core 4.14.0 scans reported zero violations. Reviewed incomplete
+checks: white title contrast over the standard image/gradient cannot be established
+by axe (four theme/browser scans); high-contrast captions use solid black/white.
+The forced-colour lazy-image placeholder was flagged as overlapped by its pending
+image/caption; its state is supplementary to the readable bookmark name/coordinates.
+Images, long names and alternative caption states were reviewed visually, without
+claiming every possible saved-image/title combination passes standard contrast.
+
+The first live viewer run completed with the initial preview treatment, then hit
+the existing footer-logo decode error. The final required run completed 29 viewer
+report items, including the 3:2 preview/bookmark checks, with no script errors or
+recorded violations, then timed out in the constellation-label keyboard-pan check
+at `scripts/check_dr1_sky_names.mjs:26`. An independent fresh-page repeat of the
+constellation-name checks passed; see `bookmark-grid/names-followup/report.json`.
+The full required suite is not recorded as passing. Manual release checks for
+actual 400% zoom, browser preference overrides, native Safari, screen readers and
+speech control remain outstanding; these results do not establish conformance.
+
+
+Bookmark layout width/position · 6 December 2026: raised the centred introduction
+and save form by reducing their top spacing. The grid now uses shared page gutters
+across the available width, with three/two/one columns at the homepage breakpoints.
+Chromium 141.0.7390.37 and WebKit 26.0 checks passed for desktop grids, one-column
+320px layouts with 200% text/WCAG spacing, and the existing save/crop/storage tests.
+The required homepage run completed its page checks and then hit the existing
+footer-logo decoding error at line 1172 (`.build/accessibility/bookmark-width`).
+Manual release limitations remain as documented above.
+
+Bookmark order · 6 December 2026: existing/new bookmarks display newest first
+in DOM and visual order. Chromium 141.0.7390.37 and WebKit 26.0 checks passed
+for existing records, new saves, reopening and adjacent focus after deletion.
+The required homepage check again reached the existing footer-logo decode error
+after its page checks (`.build/accessibility/bookmark-order`).
+
+
+## Inline bookmark sharing and photo controls · 7 December 2026
+
+Bookmark captions retain the title and RA/DEC; their field-of-view estimate is
+removed. Remove is now an accessible-name X on the photo. Both photo controls
+use .5rem corner rounding matching the card, cream backgrounds/black glyphs on
+hover/press and readable system-colour alternatives. Keyboard focus remains
+visible. These controls do not alter the effect-free search/menu overlay Xs.
+
+Hover/tap replaces Share with an inline icon strip. Its labelled native links
+and buttons provide Copy image, Bluesky, LinkedIn, Email, Get URL, Get image and
+Embed. Accessible names and native title tooltips identify the otherwise icon-only
+actions. It has no additional dialog, heading, visible instructions, shadow or
+close toggle. The original bookmark modal remains the only modal; Escape closes
+the strip first, then the modal. Keyboard boundary navigation restores Share or
+moves to Remove. Mouse movement outside the expanded region and outside taps
+restore Share; touch finger-lift alone keeps it open. Narrow layouts wrap icons
+and limit their scrollable height without clipping surrounding text.
+
+Share data comes from the selected bookmark, including its exact saved coordinates
+and zoom. Embed names are HTML escaped. Downloads and PNG image copies use the
+saved image with credits, rather than the currently viewed region. Clipboard
+permission failure has text feedback and a selectable-text alternative for URLs
+and embed code; image-copy failure retains a download action. Clipboard writes
+require a visitor activation; hover only prepares local image data.
+
+Chromium 141.0.7390.37 and WebKit 26.0 focused tests passed for selected-view
+social/mail URLs, exact share parameters, malicious-name escaping, JPEG exports,
+PNG ClipboardItem contents, refused clipboard writes, the hover/tap lifecycle,
+keyboard focus and 320/768/1440px reflow with 200% text/WCAG spacing. Tests stub
+clipboard writes and do not establish actual device permission or social-client
+compatibility. The Safari-engine checks caught and resolved focus/hover-boundary
+differences when the trigger is replaced; keyboard and touch alternatives passed.
+
+Ten focused axe-core 4.14.0 scans reported zero violations. Incomplete standard
+caption contrast checks (four scans) were reviewed: white titles and RA/DEC lie
+over imagery/gradients. High-contrast captions use a solid readable background.
+This retains the existing manual-review limitation for arbitrary saved images.
+The required live Chromium viewer checker completed its viewer checks, including
+the new sharing helper, with no script errors, then stopped on the existing
+footer-logo decoding error at line 1172; it is not a full-suite pass. Reports:
+`.build/accessibility/bookmark-sharing`. Actual browser zoom, visitor preference
+overrides, physical Safari, OS clipboard behavior, screen readers and speech
+control remain manual release checks. No conformance claim is made.
+
+
+Share hover correction · 7 December 2026: reproduced WebKit losing its native
+hover state when the hovered trigger is replaced by the strip. The option under
+the stationary cursor now receives the same visible hover treatment immediately;
+pointer movement updates it, and closing/touch clears it. Pointer feedback does
+not change keyboard focus. Forced-colour glyphs inherit the highlighted control’s
+system colour. Chromium 141.0.7390.37 and WebKit 26.0 tests passed for the opening
+highlight, all sharing actions, dismissal, radii, narrow/enlarged layouts, touch
+and contrast alternatives. The required homepage runner completed its page checks
+then hit the existing footer-logo decoding error at line 1172; output is in
+`.build/accessibility/bookmark-hover-fix`. Manual release limitations remain.

@@ -1,0 +1,32 @@
+/* External media stay inert until the visitor chooses to load them. */
+.external-media { display: grid; width: 100%; aspect-ratio: 9 / 16; min-width: 0; border-radius: var(--card-radius) var(--card-radius) 0 0; background: var(--control-hover); color: var(--ink); }
+.external-media > iframe, .external-media-notice { grid-area: 1 / 1; min-width: 0; }
+.external-media > iframe { width: 100%; height: 100%; }
+.external-media-notice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; padding: 1rem; text-align: center; overflow-wrap: anywhere; }
+.external-media-notice p { margin: 0; }
+.external-media-help { font-size: .9rem; }
+.mission-model .external-media { aspect-ratio: 1; }
+.external-media iframe[hidden], .external-media-notice[hidden], .external-media-notice button[hidden], .privacy-notice[hidden], [data-cookie-settings][hidden] { display: none; }
+.privacy-notice { position: fixed; z-index: 30; inset: auto 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; max-height: 45dvh; overflow: auto; padding: 1rem var(--page-gutter, 1.25rem); border: 0; background: var(--ink); color: var(--surface); }
+.privacy-notice-copy { flex: 1 1 32rem; min-width: 0; }
+.privacy-notice p { margin: 0; overflow-wrap: anywhere; }
+.privacy-actions { display: flex; flex-wrap: wrap; gap: .75rem; min-width: 0; }
+.privacy-notice .privacy-actions { flex: 1 1 24rem; }
+.privacy-actions > button { flex: 1 1 12rem; }
+.privacy-button { min-width: 0; border: 0; font: inherit; font-weight: 700; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.privacy-dialog { width: min(42rem, calc(100% - 1rem)); max-height: calc(100dvh - 1rem); padding: clamp(.75rem, 3vw, 2rem); overflow: auto; border: 2px solid var(--surface); border-radius: var(--card-radius, .7rem); background: var(--ink); color: var(--surface); }
+.privacy-dialog::backdrop { background: #000a; }
+.privacy-dialog h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); }
+.privacy-dialog p { overflow-wrap: anywhere; }
+.euclid-site .privacy-dialog :focus-visible, .euclid-site .privacy-notice :focus-visible { outline: 3px solid var(--surface); outline-offset: 3px; }
+.external-media :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+html { scroll-padding-bottom: calc(var(--privacy-notice-height, 0px) + 1rem); }
+body { padding-bottom: var(--privacy-notice-height, 0px); }
+.back-to-top { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--privacy-notice-height, 0px)); }
+.privacy-status:not(:empty) { margin: 1rem var(--page-gutter, 1.25rem); padding: 1rem; border: 1px solid currentColor; background: var(--surface); color: var(--ink); overflow-wrap: anywhere; }
+.privacy-status:empty { display: none; }
+@media (forced-colors: active) {
+  .privacy-notice, .privacy-dialog, .external-media { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .euclid-site .privacy-dialog :focus-visible, .euclid-site .privacy-notice :focus-visible, .external-media :focus-visible { outline-color: Highlight; }
+}
+@media (max-width: 45rem) { .privacy-notice { padding-inline: 1.25rem; } }

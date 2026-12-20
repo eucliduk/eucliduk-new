@@ -96,10 +96,10 @@ html[data-contrast="high"] .people-marker:focus-visible { outline-color: var(--i
 .team-profiles { max-width: none; margin-inline: 0; }
 .team-profiles > h2 { font-size: clamp(1.8rem, 3vw, 2.75rem); }
 .team-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 2.25rem; }
-.portrait-card, .people-profile-preview { background: var(--editorial-surface); color: var(--ink); border-radius: .5rem; }
+.portrait-card, .people-profile-preview { background: var(--editorial-surface); color: var(--ink); border-radius: var(--card-radius); border-bottom: var(--panel-fold-depth) solid var(--muted); }
 .portrait-card { min-width: 0; transition: transform .2s ease, box-shadow .2s ease; }
 .portrait-img { display: flex; flex-direction: column; }
-.portrait-img img { order: -1; border-radius: .5rem .5rem 0 0; aspect-ratio: 3 / 2; }
+.portrait-img img { order: -1; border-radius: var(--card-radius) var(--card-radius) 0 0; aspect-ratio: 3 / 2; }
 .portrait-tag { padding: 1.25rem 1.25rem 0; font-size: .9rem; }
 .portrait-overlay { padding: .5rem 1.25rem 0; }
 .portrait-name, .people-preview-body h3 { color: var(--editorial-title); font-family: "Anton", "Arial Narrow", sans-serif; font-size: clamp(1.65rem, 2.2vw, 2rem); font-weight: 400; line-height: 1.25; text-transform: uppercase; overflow-wrap: anywhere; }
@@ -107,8 +107,8 @@ html[data-contrast="high"] .people-marker:focus-visible { outline-color: var(--i
 .portrait-body { padding: 1rem 1.25rem 1.5rem; }
 .portrait-quote { font-size: 1.05rem; line-height: 1.6; }
 .portrait-card:is(:hover, :focus-within) { transform: translateY(-2px); box-shadow: 0 .5rem 1.5rem #0002; }
-.people-profile-preview { border: 1px solid var(--track); box-shadow: 0 .75rem 2.5rem #0003; }
-.people-preview-close { background: var(--editorial-surface); border-color: var(--track); border-radius: .5rem .5rem 0 0; }
+.people-profile-preview { border: 1px solid var(--track); border-bottom: var(--panel-fold-depth) solid var(--muted); box-shadow: 0 .75rem 2.5rem #0003; }
+.people-preview-close { background: var(--editorial-surface); border-color: var(--track); border-radius: var(--card-radius) var(--card-radius) 0 0; }
 .people-preview-body { padding: 1.25rem; }
 .people-list-toggle, .people-portrait-toggle, .people-name-picker summary, .people-name-list button { background: var(--editorial-surface); color: var(--editorial-title); border: 1px solid transparent; border-radius: .35rem; font-family: "Anton", "Arial Narrow", sans-serif; font-size: 1.05rem; font-weight: 400; text-transform: uppercase; line-height: 1.4; padding: .65rem 1rem; }
 .people-list-toggle .control-panel { display: none; }
@@ -120,18 +120,18 @@ html[data-contrast="high"] .people-marker:focus-visible { outline-color: var(--i
   .portrait-card:is(:hover, :focus-within) { transform: none; }
 }
 @media (forced-colors: active) {
-  .portrait-card, .people-profile-preview { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+  .portrait-card, .people-profile-preview { background: Canvas; color: CanvasText; border: 1px solid CanvasText; border-bottom-width: var(--panel-fold-depth); }
   .portrait-name, .people-preview-body h3 { color: CanvasText; }
   .people-list-toggle, .people-portrait-toggle, .people-name-picker summary, .people-name-list button, .people-name-list button[aria-expanded="true"], .people-preview-close { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
 }
-.portrait-photo { order: -1; overflow: clip; border-radius: .5rem .5rem 0 0; }
+.portrait-photo { order: -1; overflow: clip; border-radius: var(--card-radius) var(--card-radius) 0 0; }
 .portrait-photo img { transition: transform .35s ease; }
 .portrait-card:is(:hover, :focus-within) .portrait-photo img { transform: scale(1.04); }
 @media (prefers-reduced-motion: reduce) {
   .portrait-photo img { transition: none; }
   .portrait-card:is(:hover, :focus-within) .portrait-photo img { transform: none; }
 }
-.people-galaxy-caption :is(.people-list-toggle, .people-portrait-toggle) { font-family: "Anton", "Arial Narrow", sans-serif; font-weight: 400; }
+.people-galaxy-caption :is(.people-list-toggle, .people-portrait-toggle) { font-family: "Anton", "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; }
 
 
 /* Move each portrait's button with its image so its hit area follows the circle. */
@@ -170,3 +170,7 @@ html[data-contrast="high"] .portrait-card :is(.portrait-name, .portrait-tag, .po
  html[data-theme] .portrait-card { background: Canvas; color: CanvasText; }
  html[data-theme] .portrait-card :is(.portrait-name, .portrait-tag, .portrait-quote) { color: CanvasText; }
 }
+
+/* Keep Callum's face above the crop in both the profile list and preview. */
+#human-callum .portrait-photo img,
+.people-preview-image[src$="/callum.jpg"] { object-position: 50% 10%; }
